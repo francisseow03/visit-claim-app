@@ -1,0 +1,24 @@
+// Local-date helpers. Dates are stored as 'YYYY-MM-DD' strings in the phone's own time zone.
+export const pad = (n) => String(n).padStart(2, '0');
+export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const todayIso = () => iso(new Date());
+export const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+export const weekStart = (s) => { const d = parse(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return iso(d); };
+export const weekDays = (s) => { const w = weekStart(s); return [0, 1, 2, 3, 4, 5].map((i) => addDays(w, i)); };
+export const monthKey = (s) => s.slice(0, 7);
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const dayShort = (s) => DAYS[parse(s).getDay()];
+export const fmtDate = (s) => { const d = parse(s); return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+export const fmtLong = (s) => { const d = parse(s); return `${DAYS_LONG[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]}`; };
+export const fmtDayMonth = (s) => { const d = parse(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+export const monthName = (key) => { const [y, m] = key.split('-').map(Number); return `${MONTHS_LONG[m - 1]} ${y}`; };
+export const monthShort = (key) => MONTHS[Number(key.split('-')[1]) - 1];
+export const fmtTime = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; const hh = h % 12 || 12; return `${hh}:${pad(m)} ${ap}`; };
+export const nowTime = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+export const lastMonths = (s, n) => { const d = parse(s); const out = []; for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(`${x.getFullYear()}-${pad(x.getMonth() + 1)}`); } return out; };
+export const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+export const relDay = (s, today) => { const n = daysBetween(s, today); if (n === 0) return 'Today'; if (n === 1) return 'Yesterday'; if (n < 7) return `${n} days ago`; return fmtDate(s); };

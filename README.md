@@ -1,0 +1,46 @@
+# Visit & Claim (demo)
+
+A playable demo of the field sales app: salesmen check in at customers and claim petrol, toll and meals against the day's visits, the accountant approves claims, and the boss sees the team's day and a 6-month report.
+
+It follows the Figma design (teal with amber, Plus Jakarta Sans, white slim sidebar on desktop) and works in both phone and desktop layouts. It can be added to a phone's home screen.
+
+**Everything here is sample data.** Companies, amounts and phone numbers are made up. People are shown by position only (Salesman 1 to 4, Accountant, Boss). Data is kept only in the browser (localStorage) and is rebuilt each new day. There is no server, no Firebase and no keys in this repo.
+
+## Try it
+
+Demo password for every account: `demo1234`, or tap an account on the login screen.
+
+| Role | Login |
+| --- | --- |
+| Salesman | 012-345 6789 |
+| Accountant | accountant@company.demo |
+| Boss | boss@company.demo |
+
+The whole app is in English and Chinese (中文); switch on the login screen or in Settings. Settings also lets you switch account and reset the sample data.
+
+## What works
+
+- **Salesman:** Today (week target, next visit, today's plan), customer list with search and add, check in with GPS and a camera photo (falls back to the customer's address and a sample picture), visit form, new order linked to the visit, today's claim with the day's visits pulled in, receipts by camera, submit, My claims with the accountant's comments, resend a rejected claim, This week with visits by day and the plan.
+- **Accountant:** Claims to review with automatic checks (no visits, missing receipt, high amount per visit), bulk approve, claim detail with the visits on a map and photos, approve or reject with a comment, mark as paid, all claims, month-end export as CSV (download or copy) and print to PDF.
+- **Boss:** Team today with an alert for anyone without a check-in, today's map, team and customer lists, salesman profile, customer history, and the 6-month report (sales per RM 1 claimed, per salesman).
+
+## Also in this version
+
+- **Detail pages:** add and edit customers (with a duplicate warning), customer detail with orders, order detail (edit or delete), visit detail for the boss, and Manage team for the boss (add a salesman, set weekly targets, switch off a login, move customers).
+- **Import customers:** upload an Excel (.xlsx) or CSV list, match the columns (English or Chinese names), choose Existing or Potential for rows without a type, skip or update customers already in the list, and check every row before importing. Templates download as Excel or CSV. Excel files are read in the browser with no library.
+- **AI:** tidy rough or spoken visit notes into a clean report, read a receipt photo to fill the type and amount, and a weekly team summary for the boss. Inside claude.ai the page asks Claude directly (no key). On other hosting it calls the small server function in `server/`, which keeps the AI key secret. No API key is ever stored in this app or repo.
+
+## Run it on a computer
+
+```bash
+npm install
+npm run dev
+```
+
+Build for hosting with `npm run build`; the `dist` folder works from any folder or domain (relative paths, hash routes).
+
+## Next steps (from the plan)
+
+- Swap the browser storage in `src/data/store.jsx` for Firebase (Firestore and Authentication) with security rules per role.
+- Real maps with OpenStreetMap and Leaflet (the demo draws its own simple map).
+- Offline saving of visits, Malay if the client needs it, and the fuller visit report.
