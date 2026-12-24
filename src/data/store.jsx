@@ -103,7 +103,6 @@ export const ordersForVisits = (state, visits) => { const ids = new Set(visits.m
 export const customer = (state, id) => state.customers.find((c) => c.id === id);
 export const user = (state, id) => state.users.find((u) => u.id === id);
 export const salesmen = (state, all) => state.users.filter((u) => u.role === 'salesman' && (all || u.active !== false));
-export const targetOf = (u) => u?.target || 20;
 
 export const MEAL_NO_RECEIPT_LIMIT = 15;
 // Automatic checks the accountant sees on each claim.
@@ -123,4 +122,4 @@ export function weekVisits(state, userId, date) {
   const we = addDays(ws, 6);
   return state.visits.filter((v) => v.userId === userId && v.date >= ws && v.date <= we && v.saved !== false);
 }
-export const WEEK_TARGET = 20;
+

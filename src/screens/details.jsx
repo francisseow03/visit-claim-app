@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Check, Navigation, TriangleAlert, Upload, Download, FileSpreadsheet, Trash2, ShoppingBag, ChevronRight, Plus, UserPlus, Info, Pencil, RotateCcw } from 'lucide-react';
-import { useStore, useMe, customer as getCustomer, user as getUser, salesmen, targetOf, weekVisits } from '../data/store.jsx';
+import { useStore, useMe, customer as getCustomer, user as getUser, salesmen, weekVisits } from '../data/store.jsx';
 import { todayIso } from '../lib/dates.js';
 import { rm } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
@@ -162,12 +162,12 @@ export function TeamAdmin() {
   const people = [...state.users].sort((a, b) => (a.role === 'salesman' ? 0 : 1) - (b.role === 'salesman' ? 0 : 1) || (a.num || 0) - (b.num || 0));
   return (
     <div className="stack" style={{ maxWidth: 900 }}>
-      <PageHeader back="/b/team" title={t('Manage team')} sub={t('Logins, weekly targets and who can use the app')} actions={<button className="btn primary sm" onClick={() => nav('/b/users/new')}><UserPlus size={16} /> {t('Add salesman')}</button>} />
+      <PageHeader back="/b/team" title={t('Manage team')} sub={t('Logins and who can use the app')} actions={<button className="btn primary sm" onClick={() => nav('/b/users/new')}><UserPlus size={16} /> {t('Add salesman')}</button>} />
       <div className="list">
         {people.map((u) => (
           <button key={u.id} className="li" onClick={() => nav(`/b/users/${u.id}`)}>
             <UserAvatar u={u} />
-            <div className="main-t"><div className="t">{L.userName(u)}</div><div className="s ellipsis">{u.login}{u.role === 'salesman' ? ` · ${t('target {n} visits', { n: targetOf(u) })} · ${t('{a} this week', { a: weekVisits(state, u.id, today).length })}` : ''}</div></div>
+            <div className="main-t"><div className="t">{L.userName(u)}</div><div className="s ellipsis">{u.login}{u.role === 'salesman' ? ` · ${t('{a} this week', { a: weekVisits(state, u.id, today).length })}` : ''}</div></div>
             {u.active === false ? <Pill tone="red">{t('Switched off')}</Pill> : <Pill tone="green">{t('Can log in')}</Pill>}
             <ChevronRight size={18} className="chev" />
           </button>
@@ -187,16 +187,15 @@ export function UserForm() {
   const { t } = L;
   const u = id ? getUser(state, id) : null;
   const nextNum = Math.max(0, ...state.users.filter((x) => x.role === 'salesman').map((x) => x.num || 0)) + 1;
-  const [form, setForm] = useState(() => (u ? { login: u.login, team: u.team, target: String(targetOf(u)), active: u.active !== false } : { login: '', team: 'Johor team', target: '20', active: true }));
+  const [form, setForm] = useState(() => (u ? { login: u.login, team: u.team, active: u.active !== false } : { login: '', team: 'Johor team', active: true }));
   const [moveTo, setMoveTo] = useState('');
   if (id && !u) return <Empty>{t('Salesman not found.')}</Empty>;
   const isSales = !u || u.role === 'salesman';
   const taken = state.users.some((x) => x.id !== u?.id && x.login.replace(/[\s-]/g, '').toLowerCase() === form.login.replace(/[\s-]/g, '').toLowerCase());
-  const ok = form.login.trim() && !taken && (!isSales || Number(form.target) > 0);
+  const ok = form.login.trim() && !taken;
   const theirs = u ? state.customers.filter((c) => c.ownerId === u.id) : [];
   const save = () => {
     const patch = { login: form.login.trim(), team: form.team.trim() || 'Johor team', active: u?.id === me.id ? true : form.active };
-    if (isSales) patch.target = Math.round(Number(form.target));
     if (u) { actions.updateUser(u.id, patch); actions.toast(t('Saved')); nav('/b/users'); } else { actions.addUser({ ...patch, role: 'salesman', num: nextNum }); actions.toast(t('{who} added', { who: L.userName({ role: 'salesman', num: nextNum }) })); nav('/b/users'); }
   };
   return (
@@ -205,7 +204,6 @@ export function UserForm() {
       <div className="card pad stack">
         <label className="field"><span>{t('Phone number or email')}</span><input className="input" value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} placeholder="012-345 6789" />{taken && <span className="small" style={{ color: 'var(--red)' }}>{t('Another account already uses this login.')}</span>}</label>
         <label className="field"><span>{t('Team')}</span><input className="input" value={t(form.team) === form.team ? form.team : t(form.team)} onChange={(e) => setForm({ ...form, team: e.target.value })} /></label>
-        {isSales && <label className="field"><span>{t('Weekly visit target')}</span><input className="input" inputMode="numeric" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value.replace(/\D/g, '') })} /></label>}
         {u && u.id !== me.id && <div className="row between"><div><b>{t('Can log in')}</b><div className="small muted">{t('Switch off when someone leaves. Their visits and claims stay.')}</div></div><button className={'toggle' + (form.active ? ' on' : '')} aria-pressed={form.active} aria-label={t('Can log in')} onClick={() => setForm({ ...form, active: !form.active })} /></div>}
       </div>
       {u && isSales && theirs.length > 0 && (

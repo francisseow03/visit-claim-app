@@ -29,7 +29,7 @@ export const ZH = {
   "This browser isn't keeping changes, so they'll be lost when the page reloads.": '这个浏览器没有保存改动，页面重新载入后改动会不见。',
 
   // Salesman: today
-  '{n} planned': '计划拜访{n}', 'Add customer': '添加客户', 'Check in': '打卡', '{done} of {target} visits': '已拜访 {done} / {target} 次',
+  '{n} planned': '计划拜访{n}', 'Add customer': '添加客户', 'Check in': '打卡',
   '{done} of {total} customers visited today': '今天已拜访 {done} / {total} 位客户',
   "All of today's planned customers are visited. You can claim today's petrol and toll now.": '今天计划的客户都拜访完了，现在可以报今天的油费和过路费。',
   "Today's plan": '今日计划', 'No customers planned for today. Add some from This week.': '今天没有计划拜访的客户。可以在“本周”里添加。',
@@ -80,7 +80,7 @@ export const ZH = {
   'Toll receipt is missing. Add it and send again.': '缺少过路费收据，请补上后重新提交。',
 
   // This week
-  'target {n} visits': '目标 {n} 次拜访', 'Visits done': '已完成拜访', '{n} left': '还剩{n}', 'Planned customers': '计划拜访的客户',
+  'Visits done': '已完成拜访', '{n} left': '还剩{n}', 'Planned customers': '计划拜访的客户',
   'Visited ×{n}': '已拜访 ×{n}', Missed: '错过', 'Added to your plan': '已加入您的计划', "Add to this week's plan": '加入本周计划', Customer: '客户', Day: '日期', Time: '时间',
 
   // Accountant
@@ -106,9 +106,9 @@ export const ZH = {
   'Preview the CSV ({n})': '预览 CSV（{n}）',
 
   // Boss
-  'Visits today': '今日拜访', 'Orders today': '今日订单', 'Out now': '外出中', '{a} of {b}': '{a} / {b}', 'Team week · {a} of {b} visits': '团队本周 · {a} / {b} 次拜访',
+  'Visits today': '今日拜访', 'Orders today': '今日订单', 'Out now': '外出中', '{a} of {b}': '{a} / {b}',
   '{who} has not checked in at any customer yet today.': '{who}今天还没有在任何客户那里打卡。', 'See map': '看地图', 'last at {place}': '最后在 {place}',
-  'No check-in yet today': '今天还没打卡', '{a}/{b} week': '本周 {a}/{b}', Ahead: '超前', 'On track': '正常', Behind: '落后',
+  'No check-in yet today': '今天还没打卡', 'No visits today': '今天没有拜访',
   'Check-ins today': '今日打卡', 'Latest check-ins': '最新打卡', 'No check-ins yet today.': '今天还没有人打卡。', 'location is saved only at check-in': '只在打卡时记录位置',
   '6 months': '半年', '{a} claimed · {b} sales': '报销 {a} · 销售 {b}', 'Search customer or area': '搜索客户或地区', 'Salesman not found.': '找不到这位业务员。',
   Call: '打电话', 'Team {amount}': '团队 {amount}', 'Claimed · 6 mo': '报销 · 半年', 'Salesman profile': '业务员资料',
@@ -140,7 +140,7 @@ export const ZH = {
   "1. Match the columns": "1. 对应栏位",
   "2. Choose what happens": "2. 选择处理方式",
   "3. Check the rows": "3. 检查每一行",
-  "A few lines on who is on track, spending against visits, and claims to check.": "几句话说明谁达标、费用和拜访是否相符，以及要查看的报销。",
+  "A few lines on visits this week, spending against visits, and claims to check.": "几句话说明本周拜访、费用和拜访是否相符，以及要查看的报销。",
   "AI couldn't do that just now. Try again.": "AI 暂时做不到，请再试一次。",
   "AI couldn't read this receipt. Type the amount yourself.": "AI 读不出这张收据，请自己输入金额。",
   "AI is busy. Try again in a minute.": "AI 正忙，请一分钟后再试。",
@@ -182,7 +182,7 @@ export const ZH = {
   "In the real app, each person gets their own password by SMS or email. Here every account uses demo1234.": "正式版里，每个人会通过短信或电邮收到自己的密码。这里所有账号都用 demo1234。",
   "It comes off the visit and out of the sales figures.": "它会从拜访记录和销售数字里移除。",
   "Keep mine": "保留我的",
-  "Logins, weekly targets and who can use the app": "登录名、每周目标和谁可以用这个App",
+  "Logins and who can use the app": "登录名和谁可以用这个App",
   "Looked after by": "负责业务员",
   "Manage team": "管理团队",
   "Matches {name}": "和 {name} 相同",
@@ -223,7 +223,6 @@ export const ZH = {
   "Update it": "更新",
   "Use this": "使用这个",
   "We guessed from the column names. Change any that are wrong.": "我们按栏位名称猜了对应关系，有错的请改。",
-  "Weekly visit target": "每周拜访目标",
   "When a customer is already in the list": "客户已经在名单里时",
   "When a row has no customer type": "某行没有填客户类型时",
   "Write again": "重写",

@@ -3,8 +3,8 @@ import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import { Bell, ChevronRight, TriangleAlert, Download, Phone, Pencil, Search, Copy, Plus, FileSpreadsheet, UserCog } from 'lucide-react';
 import { TeamSummary } from '../components/ai.jsx';
 import { claimChecks } from '../data/store.jsx';
-import { useStore, visitsFor, claimTotal, weekVisits, targetOf, user as getUser, customer as getCustomer, salesmen, ordersForVisits } from '../data/store.jsx';
-import { todayIso, nowTime, lastMonths, monthKey, addDays, parse } from '../lib/dates.js';
+import { useStore, visitsFor, claimTotal, weekVisits, user as getUser, customer as getCustomer, salesmen, ordersForVisits } from '../data/store.jsx';
+import { todayIso, nowTime, lastMonths, monthKey, addDays } from '../lib/dates.js';
 import { rm, rm0, rmK, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { Avatar, UserAvatar, Pill, PageHeader, Stat, MapView, Bars, Empty } from '../components/ui.jsx';
@@ -13,13 +13,10 @@ import { downloadBlob } from '../lib/sheet.js';
 
 const COLORS = { u_jason: '#12786a', u_nurul: '#2563eb', u_weiling: '#c2410c', u_kumar: '#7c3aed' };
 
-function pace(state, u, today) {
+function weekStatus(state, u, today) {
   const wk = weekVisits(state, u.id, today).length;
   const tv = visitsFor(state, u.id, today);
-  const dayIdx = Math.min(5, (parse(today).getDay() + 6) % 7);
-  const expected = (targetOf(u) * (dayIdx + 0.5)) / 6;
-  let status = wk >= expected + 2 ? ['teal', 'Ahead'] : wk >= expected - 2.5 ? ['green', 'On track'] : ['amber', 'Behind'];
-  if (!tv.length) status = ['red', 'No visits'];
+  const status = tv.length ? ['green', 'Visited today'] : ['red', 'No visits today'];
   return { wk, tv, status };
 }
 
@@ -29,12 +26,11 @@ export function BToday() {
   const L = useI18n();
   const { t, n } = L;
   const today = todayIso();
-  const team = salesmen(state).map((u) => ({ u, ...pace(state, u, today) }));
+  const team = salesmen(state).map((u) => ({ u, ...weekStatus(state, u, today) }));
   const allToday = team.flatMap((x) => x.tv);
   const ordersToday = ordersForVisits(state, allToday);
   const out = team.filter((x) => x.tv.length);
   const weekTotal = sum(team, (x) => x.wk);
-  const target = sum(team, (x) => targetOf(x.u));
   const silent = team.filter((x) => !x.tv.length);
   return (
     <div className="stack">
@@ -47,8 +43,7 @@ export function BToday() {
               <div><div className="label">{t('Orders today')}</div><div className="big" style={{ margin: '2px 0 0' }}>{ordersToday.length}</div></div>
               <div><div className="label">{t('Out now')}</div><div className="big" style={{ margin: '2px 0 0' }}>{t('{a} of {b}', { a: out.length, b: team.length })}</div></div>
             </div>
-            <div className="row between small" style={{ margin: '12px 0 8px', opacity: 0.9 }}><span>{t('Team week · {a} of {b} visits', { a: weekTotal, b: target })}</span><span>{Math.round((weekTotal / target) * 100)}%</span></div>
-            <div className="bar"><i style={{ width: Math.min(100, (weekTotal / target) * 100) + '%' }} /></div>
+            <div className="small" style={{ marginTop: 12, opacity: 0.9 }}>{t('This week')} · {n(weekTotal, 'visit')}</div>
           </div>
           <TeamSummary facts={summaryFacts(state, team, today)} />
           {silent.map((x) => <div key={x.u.id} className="alert red"><TriangleAlert size={18} /><div>{t('{who} has not checked in at any customer yet today.', { who: L.userName(x.u) })}</div></div>)}
@@ -61,7 +56,7 @@ export function BToday() {
                   <button key={u.id} className="li" onClick={() => nav(`/b/team/${u.id}`)}>
                     <UserAvatar u={u} />
                     <div className="main-t"><div className="t">{L.userName(u)}</div><div className="s ellipsis">{tv.length ? `${n(tv.length, 'visit')} · ${t('last at {place}', { place: getCustomer(state, lastV.customerId).name })}` : t('No check-in yet today')}</div></div>
-                    <div className="end"><span className="small muted">{t('{a}/{b} week', { a: wk, b: targetOf(u) })}</span><Pill tone={status[0]}>{t(status[1])}</Pill></div>
+                    <div className="end"><span className="small muted">{t('{a} this week', { a: wk })}</span><Pill tone={status[0]}>{t(status[1])}</Pill></div>
                     <ChevronRight size={18} className="chev" />
                   </button>
                 );
@@ -140,7 +135,7 @@ function summaryFacts(state, team, today) {
       const ws = weekVisits(state, u.id, today);
       const ord = ordersForVisits(state, ws);
       const cl = state.claims.filter((c) => c.userId === u.id && ws.some((v) => v.date === c.date) && c.status !== 'draft');
-      return { name: `Salesman ${u.num}`, weekVisits: wk, weeklyTarget: targetOf(u), visitsToday: tv.length, ordersThisWeek: ord.length, salesThisWeekRM: Math.round(sum(ord, (o) => o.amount)), claimedThisWeekRM: Math.round(sum(cl, claimTotal)) };
+      return { name: `Salesman ${u.num}`, weekVisits: wk, visitsToday: tv.length, ordersThisWeek: ord.length, salesThisWeekRM: Math.round(sum(ord, (o) => o.amount)), claimedThisWeekRM: Math.round(sum(cl, claimTotal)) };
     }),
     claimsWaitingForReview: waiting.length,
     flaggedClaims: waiting.filter((x) => !x.chk.ok).map((x) => ({ salesman: `Salesman ${getUser(state, x.c.userId).num}`, date: x.c.date, amountRM: x.chk.total, visits: x.chk.visits.length, flags: x.chk.flags.map((f) => f.label.replace('{n}', f.vars?.n)) })),
@@ -165,7 +160,7 @@ export function Team() {
   const [tab, setTab] = useState(params.get('tab') === 'cust' ? 'cust' : 'team');
   const [q, setQ] = useState('');
   const since = addDays(today, -182);
-  const team = salesmen(state).map((u) => ({ u, ...pace(state, u, today), six: sixMonth(state, u.id, since) }));
+  const team = salesmen(state).map((u) => ({ u, ...weekStatus(state, u, today), six: sixMonth(state, u.id, since) }));
   const customers = state.customers.filter((c) => (c.name + c.area + t(c.area)).toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="stack">
@@ -178,8 +173,7 @@ export function Team() {
           {team.map(({ u, wk, status, six }) => (
             <button key={u.id} className="card pad stack" style={{ textAlign: 'left', gap: 10 }} onClick={() => nav(`/b/team/${u.id}`)}>
               <div className="row"><UserAvatar u={u} /><div style={{ flex: 1 }}><b>{L.userName(u)}</b><div className="small muted">{t(u.team)}</div></div><Pill tone={status[0]}>{t(status[1])}</Pill></div>
-              <div className="bar light"><i style={{ width: Math.min(100, (wk / targetOf(u)) * 100) + '%' }} /></div>
-              <div className="row between small"><span className="muted">{t('This week')}</span><b>{wk} / {targetOf(u)}</b></div>
+              <div className="row between small"><span className="muted">{t('This week')}</span><b>{n(wk, 'visit')}</b></div>
               <div className="row between small"><span className="muted">{t('6 months')}</span><b>{t('{a} claimed · {b} sales', { a: rm0(six.claimed), b: rmK(six.sales) })}</b></div>
             </button>
           ))}
@@ -215,7 +209,7 @@ export function Profile() {
   const team = salesmen(state).map((x) => sixMonth(state, x.id, since));
   const teamCpv = sum(team, (x) => x.claimed) / Math.max(1, sum(team, (x) => x.visits.length));
   const cpv = six.claimed / Math.max(1, six.visits.length);
-  const { wk, status } = pace(state, u, today);
+  const { wk, status } = weekStatus(state, u, today);
   const visits = [...six.visits].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 20);
   const claims = state.claims.filter((c) => c.userId === u.id && c.status !== 'draft').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
   const custs = state.customers.filter((c) => c.ownerId === u.id);
@@ -223,7 +217,7 @@ export function Profile() {
     <div className="stack">
       <PageHeader back title={L.userName(u)} sub={t(u.team)} actions={<a className="iconbtn" href={`tel:${u.login.replace(/\s/g, '')}`} aria-label={t('Call')}><Phone size={18} /></a>} />
       <div className="grid g2 g4d">
-        <Stat k={t('This week')} v={`${wk} / ${targetOf(u)}`} s={t(status[1])} sTone={status[0] === 'red' ? 'red' : status[0] === 'amber' ? 'amber-ink' : 'green'} />
+        <Stat k={t('This week')} v={wk} s={t(status[1])} sTone={status[0]} />
         <Stat k={t('Cost per visit')} v={rm(cpv)} s={t('Team {amount}', { amount: rm(teamCpv) })} sTone={cpv <= teamCpv ? 'green' : 'amber-ink'} />
         <Stat k={t('Claimed · 6 mo')} v={rm0(six.claimed)} s={n(six.visits.length, 'visit')} />
         <Stat k={t('Orders · 6 mo')} v={rmK(six.sales)} s={n(six.orders.length, 'order')} />

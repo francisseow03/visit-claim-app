@@ -133,7 +133,7 @@ export function TeamSummary({ facts }) {
     try {
       const out = await askText(`You are writing for the boss of a small building-materials supplier in Johor, Malaysia. Here are this week's figures for the sales team, as JSON:
 ${JSON.stringify(facts)}
-Write 3 to 5 short lines in ${langName(L.zh)}, each starting with "- ". Say who is ahead or behind their weekly visit target, whether petrol and toll spending fits the visits and orders, which claims need a look, and one thing the boss could do this week. Use only these figures. Plain text, no headings, no bold.`, { onText: ({ text: x }) => setText(x) });
+Write 3 to 5 short lines in ${langName(L.zh)}, each starting with "- ". Say who made the most and fewest visits, whether petrol and toll spending fits the visits and orders, which claims need a look, and one thing the boss could do this week. Use only these figures. Plain text, no headings, no bold.`, { onText: ({ text: x }) => setText(x) });
       setText(out);
     } catch (e) { setErr(aiError(t, e)); }
     setBusy(false);
@@ -141,7 +141,7 @@ Write 3 to 5 short lines in ${langName(L.zh)}, each starting with "- ". Say who 
   return (
     <div className="card pad stack ai-card" style={{ gap: 8 }}>
       <div className="row between"><b className="row" style={{ gap: 6 }}><Sparkles size={17} style={{ color: 'var(--teal)' }} /> {t('AI summary of the week')}</b><button className="btn sm" disabled={busy} onClick={run}>{busy ? t('Writing…') : text ? t('Write again') : t('Write it')}</button></div>
-      {!text && !busy && !err && <div className="small muted">{t('A few lines on who is on track, spending against visits, and claims to check.')}</div>}
+      {!text && !busy && !err && <div className="small muted">{t('A few lines on visits this week, spending against visits, and claims to check.')}</div>}
       {text && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{text}</div>}
       {err && <span className="small" style={{ color: 'var(--red)' }}>{err}</span>}
     </div>

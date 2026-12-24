@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { Bell, MapPin, Map as MapIcon, ChevronRight, Plus, Search, Camera, Check, Fuel, Utensils, Milestone, ShoppingBag, Pencil, Calendar, TriangleAlert, Trash2, Navigation, Phone, ReceiptText, Info } from 'lucide-react';
-import { useStore, useMe, visitsFor, ordersForVisits, claimTotal, weekVisits, targetOf, customer as getCustomer, MEAL_NO_RECEIPT_LIMIT, user as getUser } from '../data/store.jsx';
+import { useStore, useMe, visitsFor, ordersForVisits, claimTotal, weekVisits, customer as getCustomer, MEAL_NO_RECEIPT_LIMIT, user as getUser } from '../data/store.jsx';
 import { todayIso, weekDays, addDays, monthKey } from '../lib/dates.js';
 import { rm, rm0, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
@@ -61,7 +61,6 @@ export function STodayPage() {
   const today = todayIso();
   const { rows, visits, next } = usePlan(state, me.id, today);
   const wk = weekVisits(state, me.id, today);
-  const TARGET = targetOf(me);
   const days = weekDays(today);
   const myClaims = state.claims.filter((c) => c.userId === me.id);
   const monthClaims = myClaims.filter((c) => monthKey(c.date) === monthKey(today) && c.status !== 'draft');
@@ -70,7 +69,6 @@ export function STodayPage() {
   const recent = myClaims.filter((c) => c.status !== 'draft').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   const plannedCount = rows.filter((r) => !r.unplanned).length;
   const visitedPlanned = rows.filter((r) => r.status === 'visited' && !r.unplanned).length;
-  const weekPct = Math.min(100, (wk.length / TARGET) * 100);
   const todayTotal = todayClaim ? claimTotal(todayClaim) : 0;
   const claimLine = todayClaim?.items.length ? t('{amount} so far', { amount: rm(todayTotal) }) : t('no expenses yet');
   return (
@@ -92,8 +90,7 @@ export function STodayPage() {
       <div className="stack mobile-only">
         <div className="hero">
           <div className="row between"><span className="label">{t('This week')}</span></div>
-          <div className="big">{t('{done} of {target} visits', { done: wk.length, target: TARGET })}</div>
-          <div className="bar"><i style={{ width: weekPct + '%' }} /></div>
+          <div className="big">{n(wk.length, 'visit')}</div>
           <div className="small" style={{ marginTop: 10, opacity: 0.9 }}>{t('{done} of {total} customers visited today', { done: visitedPlanned, total: plannedCount })}</div>
         </div>
         {next ? <NextCard r={next} /> : <div className="alert teal"><Check size={18} /><div>{t("All of today's planned customers are visited. You can claim today's petrol and toll now.")}</div></div>}
@@ -111,7 +108,7 @@ export function STodayPage() {
       {/* Desktop layout */}
       <div className="desktop-only stack" style={{ gap: 22 }}>
         <div className="grid g3d">
-          <Stat k={t('Visits this week')} v={`${wk.length} / ${TARGET}`} s={L.fmtDayMonth(days[0]) + ' – ' + L.fmtDayMonth(days[5])} />
+          <Stat k={t('Visits this week')} v={wk.length} s={L.fmtDayMonth(days[0]) + ' – ' + L.fmtDayMonth(days[5])} />
           <Stat k={t('Visited today')} v={`${visitedPlanned} / ${plannedCount}`} s={next ? t('Next at {time}', { time: L.fmtTime(next.plan.time) }) : t('Plan done')} />
           <Stat k={t('Claimed this month')} v={rm0(sum(monthClaims, claimTotal))} s={waiting ? t('{amount} waiting', { amount: rm0(waiting) }) : t('Nothing waiting')} sTone={waiting ? 'amber-ink' : null} />
         </div>
@@ -123,7 +120,6 @@ export function STodayPage() {
             </div>
             <div className="card pad">
               <h2 style={{ fontSize: 18 }}>{t('Visits by day')}</h2>
-              <div className="bar light" style={{ margin: '14px 0 4px' }}><i style={{ width: weekPct + '%' }} /></div>
               <Bars data={days.map((d) => ({ label: L.dayShort(d), v: wk.filter((v) => v.date === d).length, on: d === today, tone: d === today ? 'amber' : '' }))} />
             </div>
           </div>
@@ -577,14 +573,12 @@ export function Week() {
   const me = useMe();
   const nav = useNavigate();
   const L = useI18n();
-  const { t, n } = L;
+  const { t } = L;
   const [adding, setAdding] = useState(false);
   const today = todayIso();
   const days = weekDays(today);
   const wk = weekVisits(state, me.id, today);
-  const TARGET = targetOf(me);
   const plans = state.plans.filter((p) => p.userId === me.id && p.date >= days[0] && p.date <= days[5]);
-  const daysLeft = days.filter((d) => d >= today).length;
   const byCustomer = {};
   plans.forEach((p) => { (byCustomer[p.customerId] ||= { days: new Set() }).days.add(p.date); });
   wk.forEach((v) => { (byCustomer[v.customerId] ||= { days: new Set() }).days.add(v.date); });
@@ -597,12 +591,11 @@ export function Week() {
   }).sort((a, b) => (a.cnt ? 0 : 1) - (b.cnt ? 0 : 1) || a.first.localeCompare(b.first));
   return (
     <div className="stack">
-      <PageHeader title={t('This week')} sub={`${L.fmtDayMonth(days[0])} – ${L.fmtDayMonth(days[5])} · ${t('target {n} visits', { n: TARGET })}`} />
+      <PageHeader title={t('This week')} sub={`${L.fmtDayMonth(days[0])} – ${L.fmtDayMonth(days[5])}`} />
       <div className="split-even">
         <div className="card pad">
-          <div className="row between"><span className="small muted">{t('Visits done')}</span><Pill tone="amber">{t('{n} left', { n: n(daysLeft, 'day') })}</Pill></div>
-          <div style={{ fontSize: 34, fontWeight: 700 }}>{wk.length} <span className="muted" style={{ fontSize: 20, fontWeight: 500 }}>/ {TARGET}</span></div>
-          <div className="bar light" style={{ margin: '10px 0 0' }}><i style={{ width: Math.min(100, (wk.length / TARGET) * 100) + '%' }} /></div>
+          <span className="small muted">{t('Visits done')}</span>
+          <div style={{ fontSize: 34, fontWeight: 700 }}>{wk.length}</div>
           <Bars data={days.map((d) => ({ label: L.dayShort(d), v: wk.filter((v) => v.date === d).length, on: d === today, tone: d === today ? 'amber' : '' }))} />
         </div>
         <div>
