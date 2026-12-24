@@ -20,9 +20,9 @@ The whole app is in English and Chinese (中文); switch on the login screen or 
 
 ## What works
 
-- **Salesman:** Today (visits this week, next visit, today's plan), customer list with search and add, check in with GPS and a camera photo (falls back to the customer's address and a sample picture), visit form, new order linked to the visit, today's claim with the day's visits pulled in, receipts by camera, submit, My claims with the accountant's comments, resend a rejected claim, This week with visits by day and the plan.
+- **Salesman:** Today (visits this week, next visit, today's plan), customer list with search and add, check in with GPS and a camera photo (falls back to the customer's address and a sample picture), visit form, new order linked to the visit, today's claim with the day's visits pulled in, receipts by camera, submit, My claims with the accountant's comments, resend a rejected claim, This week with visits by day, and Plan visits (pick a day this week or next, tick several customers, change the time, move or remove).
 - **Accountant:** Claims to review with automatic checks (no visits, missing receipt, high amount per visit), bulk approve, claim detail with the visits on a map and photos, approve or reject with a comment, mark as paid, all claims, month-end export as CSV (download or copy) and print to PDF.
-- **Boss:** Team today with an alert for anyone without a check-in, today's map, team and customer lists, salesman profile, customer history, and the 6-month report (sales per RM 1 claimed, per salesman).
+- **Boss:** Visit plans for the whole team (view only), Team today with an alert for anyone without a check-in, today's map, team and customer lists, salesman profile, customer history, and the 6-month report (sales per RM 1 claimed, per salesman).
 
 ## Also in this version
 

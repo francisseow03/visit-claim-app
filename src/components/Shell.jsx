@@ -35,7 +35,7 @@ export default function Shell() {
   const loc = useLocation();
   const items = NAV[me.role];
   const waiting = state.claims.filter((c) => c.status === 'submitted').length;
-  const isOn = (to) => loc.pathname === to || loc.pathname.startsWith(to + '/') || (to === '/s/claims' && loc.pathname.startsWith('/s/claim')) || (to === '/s/today' && loc.pathname.startsWith('/s/visit')) || (to === '/b/team' && /^\/b\/(customers|users|visit|orders)/.test(loc.pathname)) || (to === '/s/customers' && loc.pathname.startsWith('/s/orders'));
+  const isOn = (to) => loc.pathname === to || loc.pathname.startsWith(to + '/') || (to === '/s/claims' && loc.pathname.startsWith('/s/claim')) || (to === '/s/today' && loc.pathname.startsWith('/s/visit')) || (to === '/b/team' && /^\/b\/(customers|users|visit|orders)/.test(loc.pathname)) || (to === '/s/week' && loc.pathname === '/s/plan') || (to === '/b/today' && loc.pathname === '/b/plans') || (to === '/s/customers' && loc.pathname.startsWith('/s/orders'));
   return (
     <div className="shell">
       <aside className="sidebar">

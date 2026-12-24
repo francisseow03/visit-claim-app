@@ -204,5 +204,12 @@ export function makeSeed(today) {
       [0, 1, 2].forEach((k) => plans.push({ id: 'p' + plans.length, userId: s.id, customerId: own[(j * 3 + k + 4) % own.length].id, date: d, time: `${pad(9 + k * 3)}:30` }));
     });
   }
+  // Next week: Salesmen 2 and 3 have already planned their first days, so the boss's plan page has something to show.
+  for (const uid of ['u_nurul', 'u_weiling']) {
+    const own = byOwner(uid);
+    weekDays(addDays(today, 7)).slice(0, 3).forEach((d, j) => {
+      [0, 1, 2].forEach((k) => plans.push({ id: 'p' + plans.length, userId: uid, customerId: own[(j * 3 + k) % own.length].id, date: d, time: `${pad(9 + k * 2)}:30` }));
+    });
+  }
   return { version: 4, seededOn: today, users: USERS, customers, visits, orders, claims, plans, monthKey: monthKey(today) };
 }

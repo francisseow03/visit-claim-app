@@ -95,8 +95,8 @@ export function STodayPage() {
         </div>
         {next ? <NextCard r={next} /> : <div className="alert teal"><Check size={18} /><div>{t("All of today's planned customers are visited. You can claim today's petrol and toll now.")}</div></div>}
         <div>
-          <div className="section-h"><h2>{t("Today's plan")}</h2><Link to="/s/week">{n(plannedCount, 'customer')}</Link></div>
-          {rows.length ? <div className="list">{rows.map((r) => <PlanRow key={r.plan.id} r={r} />)}</div> : <Empty>{t('No customers planned for today. Add some from This week.')}</Empty>}
+          <div className="section-h"><h2>{t("Today's plan")}</h2><Link to="/s/plan">{t('Add to plan')}</Link></div>
+          {rows.length ? <div className="list">{rows.map((r) => <PlanRow key={r.plan.id} r={r} />)}</div> : <Empty>{t('No customers planned for today. Tap Add to plan.')}</Empty>}
         </div>
         <Link to="/s/claim" className="card pad row" style={{ background: 'var(--amber-soft)', borderColor: '#fbe3bb' }}>
           <ReceiptText size={22} style={{ color: 'var(--amber-ink)' }} />
@@ -115,7 +115,7 @@ export function STodayPage() {
         <div className="split">
           <div className="stack" style={{ gap: 22 }}>
             <div className="list">
-              <div className="row between pad" style={{ borderBottom: '1px solid var(--line)' }}><h2 style={{ fontSize: 18 }}>{t("Today's plan")}</h2><Link to="/s/week" className="btn ghost sm"><Plus size={16} /> {t('Add to plan')}</Link></div>
+              <div className="row between pad" style={{ borderBottom: '1px solid var(--line)' }}><h2 style={{ fontSize: 18 }}>{t("Today's plan")}</h2><Link to="/s/plan" className="btn ghost sm"><Plus size={16} /> {t('Add to plan')}</Link></div>
               {rows.map((r) => <PlanRow key={r.plan.id} r={r} />)}
             </div>
             <div className="card pad">
@@ -230,6 +230,7 @@ export function CustomerPage({ boss }) {
               <a className="btn" href={directionsUrl(c)} target="_blank" rel="noreferrer"><MapIcon size={18} /> {t('Directions')}</a>
             </div>
           )}
+          {!boss && <Link className="btn block" to={`/s/plan?add=${c.id}`}><Calendar size={18} /> {t('Add to plan')}</Link>}
           <div className="section-h"><h2>{t('Visit history')}</h2><span className="small muted">{n(visits.length, 'visit')}</span></div>
           {visits.length ? (
             <div className="stack" style={{ gap: 10 }}>
@@ -574,7 +575,6 @@ export function Week() {
   const nav = useNavigate();
   const L = useI18n();
   const { t } = L;
-  const [adding, setAdding] = useState(false);
   const today = todayIso();
   const days = weekDays(today);
   const wk = weekVisits(state, me.id, today);
@@ -599,7 +599,7 @@ export function Week() {
           <Bars data={days.map((d) => ({ label: L.dayShort(d), v: wk.filter((v) => v.date === d).length, on: d === today, tone: d === today ? 'amber' : '' }))} />
         </div>
         <div>
-          <div className="section-h" style={{ marginTop: 0 }}><h2>{t('Planned customers')}</h2><button onClick={() => setAdding(true)}>{t('Add')}</button></div>
+          <div className="section-h" style={{ marginTop: 0 }}><h2>{t('Planned customers')}</h2><Link to="/s/plan">{t('Plan visits')}</Link></div>
           <div className="list">
             {rows.map(({ c, ds, status }) => (
               <button key={c.id} className="li" onClick={() => nav(`/s/customers/${c.id}`)}>
@@ -612,30 +612,6 @@ export function Week() {
           </div>
         </div>
       </div>
-      <AddPlan open={adding} onClose={() => setAdding(false)} days={days.filter((d) => d >= today)} onAdd={(p) => { actions.addPlan({ ...p, userId: me.id }); actions.toast(t('Added to your plan')); setAdding(false); }} />
     </div>
-  );
-}
-
-function AddPlan({ open, onClose, days, onAdd }) {
-  const { state } = useStore();
-  const me = useMe();
-  const L = useI18n();
-  const { t } = L;
-  const mine = state.customers.filter((c) => c.ownerId === me.id).sort((a, b) => a.name.localeCompare(b.name));
-  const [cid, setCid] = useState(mine[0]?.id);
-  const [date, setDate] = useState(days[0]);
-  const [time, setTime] = useState('10:00');
-  return (
-    <Sheet open={open} onClose={onClose} title={t("Add to this week's plan")}>
-      <div className="stack">
-        <label className="field"><span>{t('Customer')}</span><select className="input select" value={cid} onChange={(e) => setCid(e.target.value)}>{mine.map((c) => <option key={c.id} value={c.id}>{c.name} · {t(c.area)}</option>)}</select></label>
-        <div className="grid g2">
-          <label className="field"><span>{t('Day')}</span><select className="input select" value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{L.fmtDate(d)}</option>)}</select></label>
-          <label className="field"><span>{t('Time')}</span><input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-        </div>
-        <button className="btn primary block" disabled={!days.length} onClick={() => onAdd({ customerId: cid, date, time })}><Calendar size={18} /> {t('Add to plan')}</button>
-      </div>
-    </Sheet>
   );
 }

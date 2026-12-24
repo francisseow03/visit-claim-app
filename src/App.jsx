@@ -5,6 +5,7 @@ import { Login, Settings, HOME } from './screens/shared.jsx';
 import { STodayPage, SCustomers, CustomerPage, CheckIn, VisitForm, NewOrder, ClaimEditor, MyClaims, Week } from './screens/salesman.jsx';
 import { Review, ClaimDetail, AllClaims, ExportPage } from './screens/accountant.jsx';
 import { BToday, BMap, Team, Profile, Reports } from './screens/boss.jsx';
+import { PlanVisits, TeamPlans } from './screens/plan.jsx';
 import { CustomerForm, OrderDetail, TeamAdmin, UserForm, ImportCustomers } from './screens/details.jsx';
 
 function Guard({ role, children }) {
@@ -40,11 +41,13 @@ export default function App() {
             <Route path="/s/claims" element={<Guard role="salesman"><MyClaims /></Guard>} />
             <Route path="/s/claims/:id" element={<Guard role="salesman"><ClaimEditor /></Guard>} />
             <Route path="/s/week" element={<Guard role="salesman"><Week /></Guard>} />
+            <Route path="/s/plan" element={<Guard role="salesman"><PlanVisits /></Guard>} />
             <Route path="/a/review" element={<Guard role="accountant"><Review /></Guard>} />
             <Route path="/a/claims" element={<Guard role="accountant"><AllClaims /></Guard>} />
             <Route path="/a/claims/:id" element={<Guard role="accountant"><ClaimDetail /></Guard>} />
             <Route path="/a/export" element={<Guard role="accountant"><ExportPage /></Guard>} />
             <Route path="/b/today" element={<Guard role="boss"><BToday /></Guard>} />
+            <Route path="/b/plans" element={<Guard role="boss"><TeamPlans /></Guard>} />
             <Route path="/b/map" element={<Guard role="boss"><BMap /></Guard>} />
             <Route path="/b/team" element={<Guard role="boss"><Team /></Guard>} />
             <Route path="/b/team/:id" element={<Guard role="boss"><Profile /></Guard>} />

@@ -53,7 +53,8 @@ export function StoreProvider({ children }) {
     removeOrder: (id) => update((s) => ({ orders: s.orders.filter((o) => o.id !== id) })),
     addUser: (u) => { const id = uid('u'); update((s) => ({ users: [...s.users, { ...u, id }] })); return id; },
     updateUser: (id, patch) => update((s) => ({ users: s.users.map((u) => (u.id === id ? { ...u, ...patch } : u)) })),
-    addPlan: (p) => update((s) => ({ plans: [...s.plans, { ...p, id: uid('p') }] })),
+    addPlans: (list) => update((s) => ({ plans: [...s.plans, ...list.map((p) => ({ ...p, id: uid('p') }))] })),
+    updatePlan: (id, patch) => update((s) => ({ plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
     removePlan: (id) => update((s) => ({ plans: s.plans.filter((p) => p.id !== id) })),
 
     checkIn: ({ userId, customerId, lat, lng, locSource, photo }) => {

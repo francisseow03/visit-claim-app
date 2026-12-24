@@ -48,7 +48,7 @@ export function BToday() {
           <TeamSummary facts={summaryFacts(state, team, today)} />
           {silent.map((x) => <div key={x.u.id} className="alert red"><TriangleAlert size={18} /><div>{t('{who} has not checked in at any customer yet today.', { who: L.userName(x.u) })}</div></div>)}
           <div>
-            <div className="section-h"><h2>{t('Salesmen')}</h2><Link to="/b/map">{t('See map')}</Link></div>
+            <div className="section-h"><h2>{t('Salesmen')}</h2><span className="row" style={{ gap: 16 }}><Link to="/b/plans">{t('See plans')}</Link><Link to="/b/map">{t('See map')}</Link></span></div>
             <div className="list">
               {team.map(({ u, wk, tv, status }) => {
                 const lastV = tv[tv.length - 1];
