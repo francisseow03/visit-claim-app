@@ -6,10 +6,10 @@ import { todayIso, monthKey, lastMonths } from '../lib/dates.js';
 import { rm, rm0, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { UserAvatar, Pill, PageHeader, Stat, Photo, PhotoViewer, MapView, Empty, Proof, OffMap } from '../components/ui.jsx';
+import { ReadReceipts, issueText, ITEM_NAME } from '../components/receipts.jsx';
 import { StatusPill, LogLine } from './salesman.jsx';
 import { downloadBlob } from '../lib/sheet.js';
 
-const ITEM_NAME = { petrol: 'Petrol', toll: 'Toll', meal: 'Meal' };
 function FlagPills({ chk }) {
   const { t } = useI18n();
   return chk.flags.length ? chk.flags.map((f) => <Pill key={f.key} tone={f.tone}>{t(f.label, f.vars)}</Pill>) : <Pill tone="green">{t('Looks good')}</Pill>;
@@ -124,14 +124,19 @@ export function ClaimDetail() {
     actions.toast(d === 'approved' ? t('Claim approved') : d === 'paid' ? t('Marked as paid') : t('Claim sent back to {who}', { who }));
     nav(d === 'paid' ? '/a/claims' : '/a/review');
   };
+  const matched = receiptItems.filter((i) => i.read && i.read.amount && !chk.mismatches.some((x) => x.item === i)).length;
   const perVisit = chk.visits.length ? chk.total / chk.visits.length : 0;
   const checks = [
     chk.visits.length ? [true, t('{n} logged on the same day', { n: n(chk.visits.length, 'visit') })] : [false, t('No visits logged on this day')],
     needReceipt.length ? [false, t('Receipt missing for {items}', { items: list(needReceipt) })] : [true, receiptItems.length ? t('{n} attached ({items})', { n: n(receiptItems.length, 'receipt'), items: list(receiptItems) }) : t('{n} attached', { n: n(0, 'receipt') })],
     chk.visits.length ? (perVisit > HIGH_PER_VISIT ? [false, t('{amount} per visit is high', { amount: rm(perVisit) })] : [true, t('{amount} per visit', { amount: rm(perVisit) })]) : null,
-    ...chk.usedReceipts.map(({ item, other }) => (other.claim.id === c.id
-      ? [false, t('The same receipt photo is used twice in this claim')]
-      : [false, t('{item} receipt is the same photo as {who}, {date}', { item: t(ITEM_NAME[item.type]), who: L.userName(getUser(state, other.claim.userId)), date: L.fmtDate(other.claim.date) }), `/a/claims/${other.claim.id}`])),
+    ...chk.usedReceipts.map(({ item, other }) => {
+      const vars = { item: t(ITEM_NAME[item.type]), no: other.number, who: L.userName(getUser(state, other.claim.userId)), date: L.fmtDate(other.claim.date) };
+      if (other.claim.id === c.id) return [false, other.photo ? t('The same receipt photo is used twice in this claim') : t('Receipt {no} is used twice in this claim', vars)];
+      return [false, other.photo ? t('{item} receipt is the same photo as {who}, {date}', vars) : t('{item} receipt {no} was already claimed by {who}, {date}', vars), `/a/claims/${other.claim.id}`];
+    }),
+    ...chk.mismatches.map(({ item, issue }) => [false, issueText(L, item, issue, c.date)]),
+    matched ? [true, t('{n} read: amount, date and type match', { n: n(matched, 'receipt') })] : null,
     ...chk.usedOrders.map(({ order, other }) => {
       const oc = state.claims.find((x) => x.userId === other.userId && x.date === other.date && x.status !== 'draft');
       return [false, t('Order {no} is also recorded by {who}, {date}', { no: order.number, who: L.userName(getUser(state, other.userId)), date: L.fmtDate(other.date) }), oc && oc.id !== c.id ? `/a/claims/${oc.id}` : null];
@@ -176,6 +181,7 @@ export function ClaimDetail() {
           </div>
           <div className="card pad stack" style={{ gap: 10 }}>
             <b>{t('Automatic checks')}</b>
+            <ReadReceipts claim={c} />
             {checks.map(([ok, label, to], k) => (
               <div key={k} className="row small">
                 <span className="avatar sm" style={{ width: 26, height: 26, background: ok === true ? 'var(--green-soft)' : ok === 'warn' ? 'var(--amber-soft)' : 'var(--red-soft)', color: ok === true ? 'var(--green)' : ok === 'warn' ? 'var(--amber-ink)' : 'var(--red)' }}>{ok === true ? <Check size={14} /> : <TriangleAlert size={14} />}</span><span>{label}{to && <> <Link to={to} style={{ textDecoration: 'underline', fontWeight: 600 }}>{t('Open it')}</Link></>}</span>

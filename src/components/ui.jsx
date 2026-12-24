@@ -85,13 +85,14 @@ export async function shrink(file, max = 720, q = 0.55) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function PhotoButton({ onPhoto, children, className = 'btn', capture = true }) {
+// detail also hands over a larger copy, for reading small print. It is never kept.
+export function PhotoButton({ onPhoto, children, className = 'btn', capture = true, detail }) {
   const ref = useRef(null);
   return (
     <>
       <button type="button" className={className} onClick={() => ref.current?.click()}>{children}</button>
       <input ref={ref} type="file" accept="image/*" {...(capture ? { capture: 'environment' } : {})} hidden
-        onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { try { onPhoto(await shrink(f)); } catch { onPhoto(null); } } }} />
+        onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { try { onPhoto(await shrink(f), detail ? await shrink(f, 1500, 0.7) : null); } catch { onPhoto(null); } } }} />
     </>
   );
 }

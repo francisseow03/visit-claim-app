@@ -70,10 +70,36 @@ const receiptIndex = cached((claims) => {
   claims.forEach((c) => c.items.forEach((i) => { if (i.fp) m.set(i.fp, [...(m.get(i.fp) || []), { claim: c, item: i }]); }));
   return m;
 });
-// Another expense with the same receipt photo. Drafts and rejected claims don't count, unless it is this same claim.
-export const receiptUsed = (state, fp, claimId, itemId) => (fp && (receiptIndex(state.claims).get(fp) || []).find((x) => (x.claim.id === claimId ? x.item.id !== itemId : !['draft', 'rejected'].includes(x.claim.status)))) || null;
-
 const orderKey = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || String(s || '').trim();
+// What was printed on the receipt, so a new photo of the same paper is recognised too. Needs a proper receipt number.
+const printKey = (read) => { const no = orderKey(read?.number); return no.length >= 4 && read.amount ? `${no}|${read.amount}|${read.date || ''}` : null; };
+const printIndex = cached((claims) => {
+  const m = new Map();
+  claims.forEach((c) => c.items.forEach((i) => { const k = i.receipt && printKey(i.read); if (k) m.set(k, [...(m.get(k) || []), { claim: c, item: i }]); }));
+  return m;
+});
+// Another expense with the same receipt: the same photo, or the same printed number, amount and date.
+// Drafts and rejected claims don't count, unless it is this same claim.
+export function receiptUsed(state, { fp, read }, claimId, itemId) {
+  const other = (list) => (list || []).find((x) => (x.claim.id === claimId ? x.item.id !== itemId : !['draft', 'rejected'].includes(x.claim.status)));
+  const photo = fp && other(receiptIndex(state.claims).get(fp));
+  if (photo) return { ...photo, photo: true };
+  const k = printKey(read);
+  const print = k && other(printIndex(state.claims).get(k));
+  return print ? { ...print, photo: false, number: read.number } : null;
+}
+
+// Where the receipt and the expense don't agree. AI only reads the receipt; these rules do the comparing.
+export function receiptIssues({ type, amount, receipt, read }, date) {
+  if (!receipt || !read) return [];
+  if (!read.isReceipt) return ['notreceipt'];
+  const out = [];
+  if (read.amount && amount > read.amount + 0.005) out.push('amount');
+  if (read.date && read.date !== date) out.push('date');
+  if (read.type !== 'other' && read.type !== type) out.push('type');
+  return out;
+}
+
 const orderIndex = cached((orders) => {
   const m = new Map();
   orders.forEach((o) => { const k = orderKey(o.number); if (k) m.set(k, [...(m.get(k) || []), o]); });
@@ -91,18 +117,20 @@ export function claimChecks(state, c) {
   const count = (f) => proofs.filter(f).length;
   const proof = { far: count((p) => p.loc === 'far'), none: count((p) => p.loc === 'none'), nopin: count((p) => p.loc === 'nopin'), noPhoto: count((p) => !p.photo) };
   const missing = c.items.filter(needsReceipt);
-  const usedReceipts = c.items.map((item) => ({ item, other: receiptUsed(state, item.fp, c.id, item.id) })).filter((x) => x.other);
+  const usedReceipts = c.items.map((item) => ({ item, other: receiptUsed(state, item, c.id, item.id) })).filter((x) => x.other);
+  const mismatches = c.items.flatMap((item) => receiptIssues(item, c.date).map((issue) => ({ item, issue })));
   const usedOrders = orders.map((order) => ({ order, other: orderUsed(state, order.number, order.id) })).filter((x) => x.other);
   const flags = [];
   const flag = (key, tone, label, vars) => flags.push({ key, tone, label, vars });
   if (!visits.length) flag('novisits', 'red', 'No visits');
   if (usedReceipts.length) flag('usedreceipt', 'red', 'Receipt used twice');
   if (usedOrders.length) flag('usedorder', 'red', 'Order number used twice');
+  if (mismatches.length) flag('mismatch', 'amber', "Receipt doesn't match");
   if (missing.length) flag('receipt', 'amber', 'Missing receipt');
   if (visits.length && total / visits.length > HIGH_PER_VISIT) flag('high', 'amber', visits.length === 1 ? 'High for 1 visit' : 'High for {n} visits', { n: visits.length });
   if (proof.far) flag('far', 'amber', 'Far from customer');
   if (proof.none) flag('noloc', 'amber', 'Location not confirmed');
-  return { visits, orders, total, proof, missing, usedReceipts, usedOrders, flags, ok: flags.length === 0 };
+  return { visits, orders, total, proof, missing, usedReceipts, mismatches, usedOrders, flags, ok: flags.length === 0 };
 }
 
 // Today and the days before it that can still be claimed, newest first.

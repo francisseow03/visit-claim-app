@@ -6,7 +6,9 @@ import { todayIso, weekDays, addDays, monthKey, daysBetween } from '../lib/dates
 import { rm, rm0, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { Avatar, Pill, PageHeader, Stat, Sheet, Photo, PhotoButton, PhotoViewer, MapView, Bars, useGeo, directionsUrl, Empty, Proof } from '../components/ui.jsx';
-import { VisitAssist, ReceiptAssist, DictateButton } from '../components/ai.jsx';
+import { VisitAssist, VisitBrief, NoteText, DictateButton, useAI } from '../components/ai.jsx';
+import { ReceiptReader, issueText } from '../components/receipts.jsx';
+import { sampleReceipt } from '../lib/sample-receipt.js';
 import { FileSpreadsheet } from 'lucide-react';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
@@ -316,6 +318,7 @@ export function CustomerPage({ boss }) {
             </div>
           )}
           {!boss && <Link className="btn block" to={`/s/plan?add=${c.id}`}><Calendar size={18} /> {t('Add to plan')}</Link>}
+          {!boss && <VisitBrief customer={c} />}
           <div className="section-h"><h2>{t('Visit history')}</h2><span className="small muted">{n(visits.length, 'visit')}</span></div>
           {visits.length ? (
             <div className="stack" style={{ gap: 10 }}>
@@ -324,7 +327,7 @@ export function CustomerPage({ boss }) {
                 return (
                   <Link key={v.id} to={`${base}/visit/${v.id}`} className="card pad stack" style={{ gap: 6 }}>
                     <div className="row between"><span className="small muted">{L.fmtDate(v.date)}, {L.fmtTime(v.time)} · {L.userName(getUser(state, v.userId))}</span>{o.length ? <Pill tone="green">{t('{amount} order', { amount: rm0(sum(o, (x) => x.amount)) })}</Pill> : v.purpose === 'Complaint' && !v.resolvedAt ? <Pill tone="red">{t('Open complaint')}</Pill> : <Pill tone="grey" nodot>{t(v.purpose)}</Pill>}</div>
-                    {v.notes && <div>{t(v.notes)}</div>}
+                    {v.notes && <div><NoteText text={v.notes} /></div>}
                     {v.nextStep && <div className="small" style={{ background: 'var(--grey-soft)', borderRadius: 8, padding: '6px 10px' }}><Pencil size={13} style={{ color: 'var(--teal)', verticalAlign: -2 }} /> {t('Next: {step}', { step: t(v.nextStep) })}{v.followUp ? ` · ${L.fmtDate(v.followUp)}` : ''}</div>}
                     {!v.notes && <div className="small muted">{t('{purpose} visit', { purpose: t(v.purpose) })}</div>}
                   </Link>
@@ -388,6 +391,7 @@ export function CheckIn() {
     <div className="stack" style={{ maxWidth: 720 }}>
       <PageHeader back title={t('Check in')} sub={c.name} />
       {already && <div className="alert amber small"><Info size={16} /><div>{t('You already checked in here today at {time}.', { time: L.fmtTime(already.time) })} <Link to={`/s/visit/${already.id}`} style={{ textDecoration: 'underline' }}>{t(already.saved === false ? 'Finish that visit' : 'Open that visit')}</Link></div></div>}
+      <VisitBrief customer={c} />
       <div className="card pad stack">
         <MapView points={[{ lat: c.lat, lng: c.lng, label: c.name.split(' ').slice(0, 3).join(' ') }, ...(here && metres(here, c) <= MAP_M ? [{ lat: here.lat, lng: here.lng, color: '#2563eb', label: t('You') }] : [])]} aspect={0.5} />
         <div className="small muted">{c.address}</div>
@@ -455,6 +459,7 @@ export function VisitForm() {
       <div className="card pad stack">
         <div className="field"><span>{t('Purpose of visit')}</span><div className="chips">{PURPOSES.map((p) => <button key={p} disabled={!mine} className={'chip' + (form.purpose === p ? ' on' : '')} onClick={() => setForm({ ...form, purpose: p })}>{t(p)}</button>)}</div></div>
         <label className="field"><span>{t('Notes')}</span><textarea className="input" disabled={!mine} value={form.notes} onChange={set('notes')} placeholder={t('Who you met, what they said, what they need')} /></label>
+        {!mine && <OtherLanguage text={v.notes} />}
         {mine && <div className="row wrap" style={{ gap: 8, alignItems: 'flex-start' }}>
           <DictateButton onText={(x) => setForm((f) => ({ ...f, notes: (f.notes ? f.notes.trimEnd() + ' ' : '') + x }))} />
           <VisitAssist customer={c} form={form} onApply={(sg) => setForm((f) => ({ ...f, notes: sg.notes, purpose: sg.purpose, customerType: sg.customerType, nextStep: sg.nextStep || f.nextStep, followUp: sg.days ? addDays(todayIso(), sg.days) : f.followUp }))} />
@@ -482,6 +487,12 @@ export function VisitForm() {
       </Sheet>
     </div>
   );
+}
+
+// Under a note box that can't be edited: the translation, when the note is in another language.
+function OtherLanguage({ text }) {
+  const { t } = useI18n();
+  return text && t(text) === text ? <div className="small"><NoteText text={text} onlyTranslation /></div> : null;
 }
 
 // Warns when an order or invoice number is already recorded somewhere else.
@@ -527,6 +538,11 @@ export function NewOrder() {
 const itemNames = (L, items) => [...new Set(items.map((i) => L.t(ITEM[i.type][0])))].join(L.zh ? '、' : ', ');
 // How a salesman reads "this receipt photo was used before".
 function usedText(L, me, other, claimId) {
+  if (!other.photo) {
+    const no = other.number;
+    if (other.claim.id === claimId) return L.t('Receipt {no} is used twice in this claim', { no });
+    return other.claim.userId === me.id ? L.t('Receipt {no} is already in your claim for {date}', { no, date: L.fmtDate(other.claim.date) }) : L.t("Receipt {no} is already in another salesman's claim", { no });
+  }
   if (other.claim.id === claimId) return L.t('The same receipt photo is used twice in this claim');
   return other.claim.userId === me.id ? L.t('This receipt photo is already in your claim for {date}', { date: L.fmtDate(other.claim.date) }) : L.t("This receipt photo is already in another salesman's claim");
 }
@@ -563,6 +579,7 @@ export function ClaimEditor({ claimId }) {
   const problems = !chk ? [] : [...new Set([
     chk.missing.length && t('Receipt missing for {items}', { items: itemNames(L, chk.missing) }),
     ...chk.usedReceipts.map((x) => usedText(L, me, x.other, claim.id)),
+    ...chk.mismatches.map((x) => issueText(L, x.item, x.issue, claim.date)),
     ...chk.usedOrders.map((x) => t('Order number {no} is also recorded on {date}', { no: x.order.number, date: L.fmtDate(x.other.date) })),
     !visits.length && t('No visits logged on this day'),
     open.length && t('{n} not finished, so not counted', { n: n(open.length, 'visit') }),
@@ -571,7 +588,7 @@ export function ClaimEditor({ claimId }) {
   return (
     <div className="stack" style={{ maxWidth: 1100 }}>
       <PageHeader back title={date === today ? t("Today's claim") : t('Claim')} sub={`${L.fmtDate(date)} · ${t(STATUS[status][0])}`} actions={!editable ? <StatusPill s={status} /> : null} />
-      {rejection && <div className="alert red"><TriangleAlert size={18} /><div><b>{t('Accountant')}:</b> {rejection.comment ? t(rejection.comment) : t('Rejected.')} {t('Fix it below and send again.')}</div></div>}
+      {rejection && <div className="alert red"><TriangleAlert size={18} /><div><b>{t('Accountant')}:</b> {rejection.comment ? <NoteText text={rejection.comment} /> : t('Rejected.')} {t('Fix it below and send again.')}</div></div>}
       <div className="split">
         <div className="stack">
           <div className="hero">
@@ -580,7 +597,7 @@ export function ClaimEditor({ claimId }) {
             <div className="chips-dark"><span>{n(visits.length, 'visit')}</span><span>{n(orders.length, 'order')}</span><span>{n(receipts, 'receipt')}</span></div>
           </div>
           <div>
-            <div className="section-h"><h2>{t('Expenses')}</h2>{editable && <button onClick={() => setSheet({ type: 'petrol' })}>{t('Add receipt')}</button>}</div>
+            <div className="section-h"><h2>{t('Expenses')}</h2>{editable && <button onClick={() => setSheet({ type: 'petrol', any: true })}>{t('Add receipt')}</button>}</div>
             <div className="list">
               {['petrol', 'toll', 'meal'].map((type) => {
                 const its = items.filter((i) => i.type === type);
@@ -646,7 +663,7 @@ export function LogLine({ l }) {
   const { state } = useStore();
   const L = useI18n();
   const { t } = L;
-  return <div>{t('{decision} by {who} · {date}', { decision: t(STATUS[l.decision]?.[0] || l.decision), who: L.userName(getUser(state, l.by)), date: L.fmtDate(l.at.slice(0, 10)) })}{l.comment ? `: “${t(l.comment)}”` : ''}</div>;
+  return <div>{t('{decision} by {who} · {date}', { decision: t(STATUS[l.decision]?.[0] || l.decision), who: L.userName(getUser(state, l.by)), date: L.fmtDate(l.at.slice(0, 10)) })}{l.comment ? <>: “<NoteText text={l.comment} />”</> : ''}</div>;
 }
 
 function ItemSheet({ sheet, onClose, claim, owner, date }) {
@@ -657,34 +674,47 @@ function ItemSheet({ sheet, onClose, claim, owner, date }) {
   const editing = sheet?.item;
   const [type, setType] = useState(editing?.type || sheet?.type || 'petrol');
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '');
-  const [receipt, setReceipt] = useState(editing?.receipt || null);
+  const [receipt, setReceiptOnly] = useState(editing?.receipt || null);
+  const [photo, setPhoto] = useState(null); // the larger copy AI reads; never saved
+  const [read, setRead] = useState(editing?.read || null);
+  const [picked, setPicked] = useState(!sheet?.any); // the kind of expense was chosen by hand
+  const ai = useAI();
+  const setReceipt = (small, big = null) => { setReceiptOnly(small); setPhoto(big); setRead(null); };
   const fp = useMemo(() => (editing && receipt === editing.receipt ? editing.fp : photoKey(receipt)) || null, [receipt, editing]);
   if (!sheet) return null;
-  const used = receiptUsed(state, fp, claim?.id, editing?.id);
+  // With AI the photo comes first, because it fills in the amount.
+  const amountField = <label className="field"><span>{t('Amount (RM)')}</span><input className="input" inputMode="decimal" autoFocus={!ai} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.00" /></label>;
+  const trySample = () => { if (ai) { const p = sampleReceipt(type, date); setReceipt(p, p); } else setReceipt('sample'); };
+  const used = receiptUsed(state, { fp, read }, claim?.id, editing?.id);
   const num = Number(amount);
+  const asTyped = (a) => a.toFixed(2);
+  // An empty amount is filled in from the receipt. Anything already typed stays, with a warning if it differs.
+  const onRead = (v) => { setRead(v); if (v.isReceipt && v.amount) setAmount((a) => a || asTyped(v.amount)); if (v.isReceipt && v.type !== 'other' && !picked) setType(v.type); };
   const save = () => {
-    const item = { type, amount: Math.round(num * 100) / 100, receipt, fp };
+    const item = { type, amount: Math.round(num * 100) / 100, receipt, fp, read: receipt ? read : null };
     if (editing) actions.updateItem(claim.id, editing.id, item); else actions.addItemToDay(owner, date, item);
     onClose();
   };
   return (
     <Sheet open onClose={onClose} title={editing ? t('Edit expense') : t('Add expense')}>
       <div className="stack">
-        <div className="segment">{Object.entries(ITEM).map(([k, [l]]) => <button key={k} className={type === k ? 'on' : ''} onClick={() => setType(k)}>{t(l)}</button>)}</div>
-        <label className="field"><span>{t('Amount (RM)')}</span><input className="input" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.00" /></label>
+        <div className="segment">{Object.entries(ITEM).map(([k, [l]]) => <button key={k} className={type === k ? 'on' : ''} onClick={() => { setType(k); setPicked(true); }}>{t(l)}</button>)}</div>
+        {!ai && amountField}
         <div className="field"><span>{t('Receipt')}</span>
           <div className="row">
             {receipt ? <Photo src={receipt} kind="receipt" size="lg" /> : null}
             <div className="stack" style={{ flex: 1, gap: 8 }}>
-              <PhotoButton className="btn" onPhoto={(p) => setReceipt(p)}><Camera size={18} /> {receipt ? t('Retake') : t('Take photo of receipt')}</PhotoButton>
-              {!receipt && <button className="btn ghost sm" onClick={() => setReceipt('sample')}>{t('Use a sample receipt')}</button>}
+              <PhotoButton className="btn" detail={!!ai} onPhoto={(p, big) => (p ? setReceipt(p, big) : actions.toast(t("That photo couldn't be read")))}><Camera size={18} /> {receipt ? t('Retake') : t('Take photo of receipt')}</PhotoButton>
+              {!receipt && <button className="btn ghost sm" onClick={trySample}>{t('Use a sample receipt')}</button>}
               {receipt && <button className="btn ghost sm" onClick={() => setReceipt(null)}>{t('Remove receipt')}</button>}
             </div>
           </div>
           {used && <div className="alert amber small"><TriangleAlert size={16} /><div>{usedText(L, me, used, claim?.id)}</div></div>}
-          <ReceiptAssist receipt={receipt} onRead={({ amount: a, type: ty }) => { if (a) setAmount(String(a)); if (ty) setType(ty); }} />
+          {ai && !receipt && <span className="tiny muted">{t('AI reads the photo and fills in the amount for you.')}</span>}
+          <ReceiptReader receipt={receipt} photo={photo} item={{ type, amount: num || 0, read }} date={date} onRead={onRead} onAmount={(a) => setAmount(asTyped(a))} onType={(k) => { setType(k); setPicked(true); }} />
           {type === 'meal' && <span className="tiny muted">{t("Meals up to RM {n} don't need a receipt.", { n: MEAL_NO_RECEIPT_LIMIT })}</span>}
         </div>
+        {ai && amountField}
         <div className="btn-row">
           {editing && <button className="btn danger" style={{ flex: '0 0 auto' }} onClick={() => { actions.removeItem(claim.id, editing.id); onClose(); }} aria-label={t('Delete expense')}><Trash2 size={18} /></button>}
           <button className="btn primary" disabled={!(num > 0)} onClick={save}><Check size={18} /> {editing ? t('Save') : t('Add')}</button>

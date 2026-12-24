@@ -24,7 +24,7 @@ export function StoreProvider({ children }) {
   const [state, setState] = useState(() => {
     const s = load();
     // Sample data is rebuilt each new day so "today" always has a plan.
-    if (!s || s.version !== 5 || s.seededOn !== todayIso()) return fresh(s);
+    if (!s || s.version !== 6 || s.seededOn !== todayIso()) return fresh(s);
     return s;
   });
   const [saveFailed, setSaveFailed] = useState(false);

@@ -220,7 +220,7 @@ export function makeSeed(today) {
     });
   }
   addExamples({ today, customers, visits, orders, claims });
-  return { version: 5, seededOn: today, users: USERS, customers, visits, orders, claims, plans, monthKey: monthKey(today) };
+  return { version: 6, seededOn: today, users: USERS, customers, visits, orders, claims, plans, monthKey: monthKey(today) };
 }
 
 // A few cases on top of the history, so follow-ups, complaints and each claim check have something to show.
@@ -260,6 +260,17 @@ function addExamples({ today, customers, visits, orders, claims }) {
     const own = orders.find((o) => o.visitId === v.id);
     if (own && old) own.number = old.number; else if (old) orders.push({ id: 'o' + (orders.length + 1), visitId: v.id, customerId: v.customerId, userId: 'u_weiling', date: v.date, number: old.number, amount: old.amount });
   }
+
+  // Receipts that have already been read. Most agree with the claim. Salesman 3 typed a higher toll than the receipt
+  // shows, and Salesman 4 used an old petrol receipt on a day without visits.
+  const SHOPS = { petrol: 'Stesen Minyak Skudai', toll: 'Plaza Tol Skudai', meal: 'Restoran Seri Johor' };
+  claims.filter((c) => c.status === 'submitted' && c.date >= addDays(today, -2)).forEach((c, k) => c.items.forEach((i, j) => {
+    if (i.receipt) i.read = { isReceipt: true, type: i.type, amount: i.amount, date: c.date, shop: SHOPS[i.type], number: `R${40210 + k * 10 + j}` };
+  }));
+  const high = claims.find((c) => c.userId === 'u_weiling' && c.status === 'submitted' && c.items.some((i) => i.id === 'wl2'));
+  if (high) high.items.find((i) => i.id === 'wl2').read.amount = 11.2;
+  const idle = claims.find((c) => c.userId === 'u_kumar' && c.status === 'submitted' && !dayVisits(c).length);
+  if (petrol(idle)?.read) petrol(idle).read.date = addDays(idle.date, -9);
 
   // Salesman 4's phone had location switched off once.
   const [k1] = waiting('u_kumar');

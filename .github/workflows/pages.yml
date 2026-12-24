@@ -25,6 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # The address of the AI server (server/README.md). It is not a secret; the key stays on that server.
+          VITE_AI_URL: https://visit-claim-ai.chess-path.workers.dev
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

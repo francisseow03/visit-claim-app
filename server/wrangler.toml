@@ -1,0 +1,25 @@
+name = "visit-claim-ai"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Only this address may use the AI. Separate more than one with commas.
+ALLOWED_ORIGIN = "https://francisseow03.github.io"
+# AI stops for everyone once this much is spent in a day (US dollars, Malaysian time).
+DAILY_LIMIT_USD = "3"
+# Requests one person can make in an hour.
+PER_PERSON_PER_HOUR = "60"
+
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "Usage"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Usage"]
+
+[observability]
+enabled = true

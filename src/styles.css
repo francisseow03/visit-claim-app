@@ -282,3 +282,16 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; resize: ver
 .segment button:disabled { opacity: 0.45; cursor: not-allowed; }
 .plan-time { flex: 0 0 72px; font-size: 13px; font-weight: 600; color: var(--teal-dark); }
 @media (min-width: 960px) { .sticky-foot.plan-foot { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 14px 0; } .has-foot:has(.plan-foot) { padding-bottom: 0; } }
+
+/* ---------- AI ---------- */
+.ask { display: flex; gap: 8px; }
+.ask .input { flex: 1; min-width: 0; }
+.ask .btn { height: 48px; padding: 0 16px; }
+.ai-card .chip { padding: 7px 11px; }
+.ai-card .chip:disabled { opacity: 0.55; }
+.points { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.theme { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.theme .linkbtn { align-self: flex-start; }
+.translated { display: block; margin-top: 4px; color: var(--ink-2); font-size: 14px; }
+.translated svg { color: var(--teal); vertical-align: -2px; }
+.nowrap { white-space: nowrap; }

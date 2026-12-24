@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Phone, Eye, EyeOff, Globe, LogOut, RotateCcw, Smartphone, ChevronRight, Info } from 'lucide-react';
+import { MapPin, Phone, Eye, EyeOff, Globe, LogOut, RotateCcw, Smartphone, ChevronRight, Info, Sparkles } from 'lucide-react';
 import { useStore, useMe } from '../data/store.jsx';
 import { useI18n, LANGS } from '../lib/i18n.jsx';
 import { UserAvatar, PageHeader, Sheet } from '../components/ui.jsx';
+import { useAI } from '../components/ai.jsx';
 
 export const HOME = { salesman: '/s/today', accountant: '/a/review', boss: '/b/today' };
 
@@ -88,6 +89,7 @@ export function Settings() {
   const { t } = L;
   const [confirmReset, setConfirmReset] = useState(false);
   const [help, setHelp] = useState(false);
+  const ai = useAI();
   const switchTo = (u) => { actions.login(u.id); nav(HOME[u.role], { replace: true }); };
   const others = state.users.filter((u) => u.id !== me.id);
   return (
@@ -116,7 +118,8 @@ export function Settings() {
         <button className="li" onClick={() => setConfirmReset(true)}><RotateCcw size={20} className="muted" /><div className="main-t"><div className="t">{t('Reset sample data')}</div><div className="s">{t("Undo everything you've tried today")}</div></div><ChevronRight size={18} className="chev" /></button>
         <button className="li" onClick={() => { actions.logout(); nav('/login', { replace: true }); }}><LogOut size={20} style={{ color: 'var(--red)' }} /><div className="main-t"><div className="t" style={{ color: 'var(--red)' }}>{t('Log out')}</div></div></button>
       </div>
-      <div className="alert grey small"><Info size={16} /><div>{t('This is a demo. Data stays in this browser only and is rebuilt each new day, so nothing reaches a server.')}</div></div>
+      <div className="alert grey small"><Info size={16} /><div>{t('This is a demo. Data stays in this browser only and is rebuilt each new day.')}</div></div>
+      {ai && <div className="alert grey small"><Sparkles size={16} /><div>{t('AI help is on. When you use it, the note, receipt photo or records it needs are sent to Claude, an AI service, to get the answer. Phone numbers and emails saved for customers are left out. AI can be wrong, so check its answers.')}</div></div>}
       <Sheet open={confirmReset} onClose={() => setConfirmReset(false)} title={t('Reset sample data?')}>
         <p className="muted" style={{ marginBottom: 16 }}>{t('Visits, claims and approvals you added in this browser are replaced with fresh sample data.')}</p>
         <div className="btn-row"><button className="btn" onClick={() => setConfirmReset(false)}>{t('Cancel')}</button><button className="btn primary" onClick={() => { actions.reset(); setConfirmReset(false); actions.toast(t('Sample data reset')); }}>{t('Reset')}</button></div>

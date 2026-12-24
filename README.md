@@ -4,7 +4,7 @@ A playable demo of the field sales app: salesmen check in at customers and claim
 
 It follows the Figma design (teal with amber, Plus Jakarta Sans, white slim sidebar on desktop) and works in both phone and desktop layouts. It can be added to a phone's home screen.
 
-**Everything here is sample data.** Companies, amounts and phone numbers are made up. People are shown by position only (Salesman 1 to 4, Accountant, Boss). Data is kept only in the browser (localStorage) and is rebuilt each new day. There is no server, no Firebase and no keys in this repo.
+**Everything here is sample data.** Companies, amounts and phone numbers are made up. People are shown by position only (Salesman 1 to 4, Accountant, Boss). Data is kept only in the browser (localStorage) and is rebuilt each new day, so each person who opens the link has their own copy. There is no database and no keys in this repo. When someone uses an AI button, what it needs goes to Claude through the small server in `server/`.
 
 ## Try it
 
@@ -28,7 +28,15 @@ The whole app is in English and Chinese (中文); switch on the login screen or 
 
 - **Detail pages:** add and edit customers (with a duplicate warning), customer detail with orders, order detail (edit or delete), visit detail for the boss, and Manage team for the boss (add a salesman, switch off a login, move customers).
 - **Import customers:** upload an Excel (.xlsx) or CSV list, match the columns (English or Chinese names), choose Existing or Potential for rows without a type, skip or update customers already in the list, and check every row before importing. Templates download as Excel or CSV. Excel files are read in the browser with no library.
-- **AI:** tidy rough or spoken visit notes into a clean report, read a receipt photo to fill the type and amount, and a weekly team summary for the boss. Inside claude.ai the page asks Claude directly (no key). On other hosting it calls the small server function in `server/`, which keeps the AI key secret. No API key is ever stored in this app or repo.
+
+## AI
+
+- **Salesman:** tidies rough or spoken notes into a visit report, writes a short brief before a visit, and reads a receipt photo to fill in the amount and type.
+- **Accountant:** receipts are compared with the claim: amount, date, type, and whether the same paper was claimed before, even with a new photo. AI only reads the receipt; the app's own rules do the comparing, and a person always approves.
+- **Boss:** ask a question about the team, get the week in short, or see what customers are saying, with links to the visits behind it.
+- **Everyone:** translate a note typed in another language.
+
+One key on the server in `server/` covers everyone who opens the link, with a daily spending limit. Until a key is added there, the AI buttons stay hidden and everything else works. Inside claude.ai the page asks Claude directly instead. No API key is ever stored in this app or repo.
 
 ## Run it on a computer
 

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom';
 import { Bell, Calendar, Clock, ChevronRight, TriangleAlert, CircleCheck, MessageSquareWarning, Download, Phone, Pencil, Search, Copy, Plus, FileSpreadsheet, UserCog } from 'lucide-react';
-import { TeamSummary } from '../components/ai.jsx';
-import { useStore, visitsFor, claimTotal, weekVisits, user as getUser, customer as getCustomer, salesmen, ordersForVisits, claimChecks, unfinished, onMap, attention, QUIET_DAYS } from '../data/store.jsx';
+import { AskTeam, NoteText } from '../components/ai.jsx';
+import { useStore, visitsFor, claimTotal, weekVisits, user as getUser, customer as getCustomer, salesmen, ordersForVisits, unfinished, onMap, attention, QUIET_DAYS } from '../data/store.jsx';
 import { todayIso, nowTime, lastMonths, monthKey, addDays, daysBetween } from '../lib/dates.js';
 import { rm, rm0, rmK, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
@@ -45,7 +45,7 @@ export function BToday() {
             </div>
             <div className="small" style={{ marginTop: 12, opacity: 0.9 }}>{t('This week')} · {n(weekTotal, 'visit')}</div>
           </div>
-          <TeamSummary facts={summaryFacts(state, team, today)} />
+          <AskTeam key={L.lang} />
           {silent.map((x) => <div key={x.u.id} className="alert red"><TriangleAlert size={18} /><div>{t('{who} has not checked in at any customer yet today.', { who: L.userName(x.u) })}</div></div>)}
           <AttentionCard />
           <div>
@@ -211,21 +211,6 @@ export function BMap() {
   );
 }
 
-function summaryFacts(state, team, today) {
-  const waiting = state.claims.filter((c) => c.status === 'submitted').map((c) => ({ c, chk: claimChecks(state, c) }));
-  return {
-    today,
-    salesmen: team.map(({ u, wk, tv }) => {
-      const ws = weekVisits(state, u.id, today);
-      const ord = ordersForVisits(state, ws);
-      const cl = state.claims.filter((c) => c.userId === u.id && ws.some((v) => v.date === c.date) && c.status !== 'draft');
-      return { name: `Salesman ${u.num}`, weekVisits: wk, visitsToday: tv.length, ordersThisWeek: ord.length, salesThisWeekRM: Math.round(sum(ord, (o) => o.amount)), claimedThisWeekRM: Math.round(sum(cl, claimTotal)) };
-    }),
-    claimsWaitingForReview: waiting.length,
-    flaggedClaims: waiting.filter((x) => !x.chk.ok).map((x) => ({ salesman: `Salesman ${getUser(state, x.c.userId).num}`, date: x.c.date, amountRM: x.chk.total, visits: x.chk.visits.length, flags: x.chk.flags.map((f) => f.label.replace('{n}', f.vars?.n)) })),
-  };
-}
-
 function sixMonth(state, userId, since) {
   const visits = state.visits.filter((v) => v.userId === userId && v.date >= since && v.saved !== false);
   const claims = state.claims.filter((c) => c.userId === userId && c.date >= since && c.status !== 'draft' && c.status !== 'rejected');
@@ -313,7 +298,7 @@ export function Profile() {
           <button key={v.id} className="card pad stack" style={{ gap: 6, textAlign: 'left' }} onClick={() => nav(`/b/visit/${v.id}`)}>
             <div className="row between"><span className="small muted">{L.relDay(v.date, today)}, {L.fmtTime(v.time)}</span>{o.length ? <Pill tone="green">{n(o.length, 'order')}</Pill> : v.customerType === 'potential' ? <Pill tone="grey">{t('Potential')}</Pill> : null}</div>
             <b>{c.name}</b>
-            <div className="small" style={{ color: 'var(--ink-2)' }}>{v.notes ? t(v.notes) : t('{purpose} visit', { purpose: t(v.purpose) })}</div>
+            <div className="small" style={{ color: 'var(--ink-2)' }}>{v.notes ? <NoteText text={v.notes} /> : t('{purpose} visit', { purpose: t(v.purpose) })}</div>
             {v.nextStep && <div className="small" style={{ background: 'var(--grey-soft)', borderRadius: 8, padding: '6px 10px' }}><Pencil size={13} style={{ color: 'var(--teal)', verticalAlign: -2 }} /> {t('Next: {step}', { step: t(v.nextStep) })}</div>}
           </button>
         );
