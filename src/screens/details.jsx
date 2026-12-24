@@ -9,7 +9,7 @@ import { ZH } from '../lib/zh.js';
 import { areaCenter, AREA_LIST } from '../data/seed.js';
 import { Avatar, UserAvatar, Pill, PageHeader, Sheet, Empty, useGeo } from '../components/ui.jsx';
 import { readSheetFile, makeXlsx, toCsv, downloadBlob } from '../lib/sheet.js';
-import { TypePill } from './salesman.jsx';
+import { TypePill, OrderUsed } from './salesman.jsx';
 
 // ---------- Matching helpers shared by the customer form and the import ----------
 const normName = (s) => String(s || '').toLowerCase().replace(/\b(sdn\.?\s*bhd\.?|bhd\.?|plt|enterprise|ent\.?)\b/g, '').replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
@@ -51,12 +51,13 @@ export function CustomerForm({ boss }) {
     setTried(true);
     if (missing) return;
     const patch = { ...form, name: form.name.trim(), address: form.address.trim() || t(form.area) };
-    if (geo.status === 'ok') Object.assign(patch, { lat: geo.lat, lng: geo.lng });
+    // Without a GPS fix the pin is only the middle of the area, so it is marked approx and distances aren't judged against it.
+    if (geo.status === 'ok') Object.assign(patch, { lat: geo.lat, lng: geo.lng, approx: false });
     if (editing) {
-      if (patch.area !== editing.area && geo.status !== 'ok') { const [lat, lng] = locFor(patch.area); Object.assign(patch, { lat, lng }); }
+      if (patch.area !== editing.area && geo.status !== 'ok') { const [lat, lng] = locFor(patch.area); Object.assign(patch, { lat, lng, approx: true }); }
       actions.updateCustomer(editing.id, patch); actions.toast(t('Customer saved')); nav(`${base}/${editing.id}`, { replace: true });
     } else {
-      if (geo.status !== 'ok') { const [lat, lng] = locFor(patch.area); Object.assign(patch, { lat, lng }); }
+      if (geo.status !== 'ok') { const [lat, lng] = locFor(patch.area); Object.assign(patch, { lat, lng, approx: true }); }
       const nid = actions.addCustomer(patch); actions.toast(t('Customer added')); nav(`${base}/${nid}`, { replace: true });
     }
   };
@@ -137,6 +138,7 @@ export function OrderDetail({ boss }) {
         <div className="card pad stack">
           <b>{t('Edit order')}</b>
           <label className="field"><span>{t('Order or invoice number')}</span><input className="input" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} /></label>
+          <OrderUsed number={form.number} exceptId={o.id} />
           <label className="field"><span>{t('Amount (RM)')}</span><input className="input" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^0-9.]/g, '') })} /></label>
           <div className="btn-row">
             <button className="btn danger" style={{ flex: '0 0 auto' }} onClick={() => setConfirm(true)} aria-label={t('Delete order')}><Trash2 size={18} /></button>
@@ -309,7 +311,7 @@ export function ImportCustomers({ boss }) {
   const willAdd = rows.filter((r) => r.status === 'new' && !off.has(r.i));
   const willUpdate = dupMode === 'update' ? rows.filter((r) => r.status === 'dup' && !off.has(r.i)) : [];
   const run = () => {
-    const adds = willAdd.map(({ rec }) => { const [lat, lng] = locFor(rec.area); return { ...rec, address: rec.address || rec.area, lat, lng }; });
+    const adds = willAdd.map(({ rec }) => { const [lat, lng] = locFor(rec.area); return { ...rec, address: rec.address || rec.area, lat, lng, approx: true }; });
     const updates = willUpdate.map(({ rec, dup }) => ({ id: dup.id, patch: Object.fromEntries(Object.entries({ area: rec.area, address: rec.address, contact: rec.contact, phone: rec.phone, email: rec.email, type: map.type != null ? rec.type : undefined }).filter(([, v]) => v)) }));
     actions.importCustomers(adds, updates);
     setDone({ added: adds.length, updated: updates.length, skipped: rows.length - adds.length - updates.length });

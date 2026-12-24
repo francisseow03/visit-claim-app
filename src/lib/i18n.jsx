@@ -60,7 +60,13 @@ export function makeI18n(lang) {
     return zh ? (u.role === 'accountant' ? '会' : '老') : u.role === 'accountant' ? 'A' : 'B';
   };
   const role = (r) => t({ salesman: 'Salesman', accountant: 'Accountant', boss: 'Boss' }[r]);
-  return { lang, zh, t, n, fmtDate, fmtLong, fmtDayMonth, dayShort, monthName, monthOnly, monthShort, fmtTime, relDay, userName, avatarText, role };
+  // Distance from metres: "80 m", "1.8 km".
+  const dist = (m) => {
+    if (m < 1000) return `${Math.round(m / 10) * 10}${zh ? '米' : ' m'}`;
+    const km = m / 1000;
+    return `${km < 100 ? Math.round(km * 10) / 10 : Math.round(km)}${zh ? '公里' : ' km'}`;
+  };
+  return { lang, zh, t, n, dist, fmtDate, fmtLong, fmtDayMonth, dayShort, monthName, monthOnly, monthShort, fmtTime, relDay, userName, avatarText, role };
 }
 
 export function useI18n() {

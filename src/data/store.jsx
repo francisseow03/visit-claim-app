@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { makeSeed } from './seed.js';
-import { todayIso, nowTime, addDays, weekStart } from '../lib/dates.js';
-import { uid, sum } from '../lib/format.js';
+import { distanceTo } from './derived.js';
+import { todayIso, nowTime } from '../lib/dates.js';
+import { uid } from '../lib/format.js';
 
 const KEY = 'visit-claim-demo-v4';
 const Ctx = createContext(null);
@@ -23,7 +24,7 @@ export function StoreProvider({ children }) {
   const [state, setState] = useState(() => {
     const s = load();
     // Sample data is rebuilt each new day so "today" always has a plan.
-    if (!s || s.version !== 4 || s.seededOn !== todayIso()) return fresh(s);
+    if (!s || s.version !== 5 || s.seededOn !== todayIso()) return fresh(s);
     return s;
   });
   const [saveFailed, setSaveFailed] = useState(false);
@@ -31,7 +32,7 @@ export function StoreProvider({ children }) {
 
   useEffect(() => { setSaveFailed(!save(state)); }, [state]);
   useEffect(() => { try { document.documentElement.lang = state.lang === 'zh' ? 'zh-Hans' : 'en'; } catch { /* no document */ } }, [state.lang]);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.undo ? 6000 : 2600); return () => clearTimeout(t); }, [toast]);
 
   const update = useCallback((fn) => setState((s) => ({ ...s, ...fn(s) })), []);
 
@@ -40,14 +41,16 @@ export function StoreProvider({ children }) {
     logout: () => update(() => ({ session: null })),
     setLang: (lang) => update(() => ({ lang })),
     reset: () => setState((s) => fresh(s)),
-    toast: (msg) => setToast(msg),
+    // undo is optional: it adds an Undo button to the message.
+    toast: (msg, undo) => setToast({ msg, undo }),
+    closeToast: () => setToast(null),
 
-    addCustomer: (c) => { const id = uid('c'); update((s) => ({ customers: [...s.customers, { ...c, id }] })); return id; },
+    addCustomer: (c) => { const id = uid('c'); update((s) => ({ customers: [...s.customers, { addedOn: todayIso(), ...c, id }] })); return id; },
     updateCustomer: (id, patch) => update((s) => ({ customers: s.customers.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
     // Bulk import: adds new customers and updates the ones matched as duplicates.
     importCustomers: (adds, updates) => update((s) => {
       const up = new Map(updates.map((u) => [u.id, u.patch]));
-      return { customers: [...s.customers.map((c) => (up.has(c.id) ? { ...c, ...up.get(c.id) } : c)), ...adds.map((c) => ({ ...c, id: uid('c') }))] };
+      return { customers: [...s.customers.map((c) => (up.has(c.id) ? { ...c, ...up.get(c.id) } : c)), ...adds.map((c) => ({ addedOn: todayIso(), ...c, id: uid('c') }))] };
     }),
     updateOrder: (id, patch) => update((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, ...patch } : o)) })),
     removeOrder: (id) => update((s) => ({ orders: s.orders.filter((o) => o.id !== id) })),
@@ -57,11 +60,15 @@ export function StoreProvider({ children }) {
     updatePlan: (id, patch) => update((s) => ({ plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
     removePlan: (id) => update((s) => ({ plans: s.plans.filter((p) => p.id !== id) })),
 
-    checkIn: ({ userId, customerId, lat, lng, locSource, photo }) => {
+    // geo is what the phone reported, or null when location is off. The distance is worked out now and kept,
+    // so moving the customer's pin later doesn't change old proof.
+    checkIn: ({ userId, customerId, geo, photo, savePin }) => {
       const id = uid('v');
       update((s) => {
         const c = s.customers.find((x) => x.id === customerId);
-        return { visits: [...s.visits, { id, userId, customerId, date: todayIso(), time: nowTime(), lat, lng, locSource, photo, purpose: 'Follow-up', customerType: c?.type || 'existing', notes: '', nextStep: '', followUp: '', saved: false }] };
+        const at = geo ? { lat: geo.lat, lng: geo.lng, acc: geo.acc, locSource: 'gps', dist: distanceTo(c, geo) } : { lat: null, lng: null, locSource: 'none', dist: null };
+        const customers = geo && savePin ? s.customers.map((x) => (x.id === customerId ? { ...x, lat: geo.lat, lng: geo.lng, approx: false } : x)) : s.customers;
+        return { customers, visits: [...s.visits, { id, userId, customerId, date: todayIso(), time: nowTime(), ...at, photo: photo || null, purpose: 'Follow-up', customerType: c?.type || 'existing', notes: '', nextStep: '', followUp: '', saved: false }] };
       });
       return id;
     },
@@ -70,6 +77,7 @@ export function StoreProvider({ children }) {
       const customers = patch.customerType && v ? s.customers.map((c) => (c.id === v.customerId ? { ...c, type: patch.customerType } : c)) : s.customers;
       return { visits: s.visits.map((x) => (x.id === id ? { ...x, ...patch } : x)), customers };
     }),
+    removeVisit: (id) => update((s) => ({ visits: s.visits.filter((v) => v.id !== id), orders: s.orders.filter((o) => o.visitId !== id) })),
     addOrder: (o) => update((s) => ({ orders: [...s.orders, { ...o, id: uid('o') }] })),
 
     // Adds an expense to the salesman's claim for that day, creating the draft claim if needed.
@@ -97,30 +105,4 @@ export function StoreProvider({ children }) {
 export const useStore = () => useContext(Ctx);
 export const useMe = () => { const { state } = useStore(); return state.users.find((u) => u.id === state.session?.userId) || null; };
 
-// ---------- Derived figures ----------
-export const claimTotal = (c) => sum(c.items, (i) => i.amount);
-export const visitsFor = (state, userId, date) => state.visits.filter((v) => v.userId === userId && v.date === date && v.saved !== false).sort((a, b) => a.time.localeCompare(b.time));
-export const ordersForVisits = (state, visits) => { const ids = new Set(visits.map((v) => v.id)); return state.orders.filter((o) => ids.has(o.visitId)); };
-export const customer = (state, id) => state.customers.find((c) => c.id === id);
-export const user = (state, id) => state.users.find((u) => u.id === id);
-export const salesmen = (state, all) => state.users.filter((u) => u.role === 'salesman' && (all || u.active !== false));
-
-export const MEAL_NO_RECEIPT_LIMIT = 15;
-// Automatic checks the accountant sees on each claim.
-export function claimChecks(state, c) {
-  const visits = visitsFor(state, c.userId, c.date);
-  const total = claimTotal(c);
-  const flags = [];
-  if (visits.length === 0) flags.push({ key: 'novisits', label: 'No visits', tone: 'red' });
-  const missing = c.items.filter((i) => !i.receipt && (i.type !== 'meal' || i.amount > MEAL_NO_RECEIPT_LIMIT));
-  if (missing.length) flags.push({ key: 'receipt', label: 'Missing receipt', tone: 'amber' });
-  if (visits.length > 0 && total / visits.length > 45) flags.push({ key: 'high', label: visits.length === 1 ? 'High for 1 visit' : 'High for {n} visits', vars: { n: visits.length }, tone: 'amber' });
-  return { visits, orders: ordersForVisits(state, visits), total, flags, ok: flags.length === 0 };
-}
-
-export function weekVisits(state, userId, date) {
-  const ws = weekStart(date);
-  const we = addDays(ws, 6);
-  return state.visits.filter((v) => v.userId === userId && v.date >= ws && v.date <= we && v.saved !== false);
-}
-
+export * from './derived.js';

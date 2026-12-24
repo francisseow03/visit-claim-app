@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Calendar, Check, ChevronRight, Pencil, Search, Trash2 } from 'lucide-react';
-import { useStore, useMe, visitsFor, customer as getCustomer, salesmen } from '../data/store.jsx';
+import { useStore, useMe, visitsFor, customer as getCustomer, salesmen, toFollowUp } from '../data/store.jsx';
 import { todayIso, nowTime, weekDays, addDays, parse, pad } from '../lib/dates.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { UserAvatar, Pill, PageHeader, Sheet, Empty } from '../components/ui.jsx';
-import { usePlan } from './salesman.jsx';
+import { usePlan, dueText } from './salesman.jsx';
 
 const GAP = 90; // minutes between visits when several are added at once
 const LAST = 18 * 60; // suggested times stop at 6 PM
@@ -69,9 +69,10 @@ export function PlanVisits() {
   const last = {};
   state.visits.forEach((v) => { if (v.saved !== false && v.date > (last[v.customerId] || '')) last[v.customerId] = v.date; });
   const areas = [...new Set(mine.map((c) => c.area))].sort();
+  const due = new Map(toFollowUp(state, me.id, date).map((x) => [x.c.id, x]));
   const list = mine
     .filter((c) => (!area || c.area === area) && `${c.name} ${c.area} ${t(c.area)}`.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => (last[a.id] || '').localeCompare(last[b.id] || '') || a.name.localeCompare(b.name));
+    .sort((a, b) => (due.has(b.id) ? 1 : 0) - (due.has(a.id) ? 1 : 0) || (last[a.id] || '').localeCompare(last[b.id] || '') || a.name.localeCompare(b.name));
 
   const toggle = (id) => setPicked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const add = () => {
@@ -101,7 +102,7 @@ export function PlanVisits() {
           ) : <Empty icon={Calendar}>{t('Nothing planned for this day yet.')}</Empty>}
         </div>
         <div className="stack" style={{ gap: 10 }}>
-          <div className="section-h" style={{ margin: '0 2px' }}><h2>{t('Add customers')}</h2><span className="small muted">{t('Longest since last visit first')}</span></div>
+          <div className="section-h" style={{ margin: '0 2px' }}><h2>{t('Add customers')}</h2><span className="small muted">{t(due.size ? 'Follow-ups first' : 'Longest since last visit first')}</span></div>
           <div className="row">
             <div className="search" style={{ flex: 1.5 }}><Search size={18} /><input className="input" aria-label={t('Search name or area')} placeholder={t('Search')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <select className="input select" style={{ flex: 1 }} aria-label={t('Area')} value={area} onChange={(e) => setArea(e.target.value)}><option value="">{t('All areas')}</option>{areas.map((a) => <option key={a} value={a}>{t(a)}</option>)}</select>
@@ -110,10 +111,11 @@ export function PlanVisits() {
             <div className="list">
               {list.map((c) => {
                 const has = planned.has(c.id);
+                const f = due.get(c.id);
                 return (
                   <label key={c.id} className="li" style={{ cursor: has ? 'default' : 'pointer' }}>
                     <input type="checkbox" className="check" style={{ flex: 'none', margin: 0 }} checked={has || picked.includes(c.id)} disabled={has} onChange={() => toggle(c.id)} />
-                    <div className="main-t"><div className="t ellipsis">{c.name}</div><div className="s ellipsis">{t(c.area)} · {last[c.id] ? t('last visit {when}', { when: L.relDay(last[c.id], today) }) : t('not visited yet')}</div></div>
+                    <div className="main-t"><div className="t ellipsis">{c.name}</div><div className="s ellipsis">{t(c.area)} · {last[c.id] ? t('last visit {when}', { when: L.relDay(last[c.id], today) }) : t('not visited yet')}</div>{f && <div className="s warn-t">{[f.complaint ? t('Open complaint') : dueText(L, f.due, today), t(f.v.nextStep)].filter(Boolean).join(' · ')}</div>}</div>
                     {has ? <Pill tone="teal">{t('Planned')}</Pill> : c.type === 'potential' ? <Pill tone="grey" nodot>{t('Potential')}</Pill> : null}
                   </label>
                 );
@@ -187,7 +189,7 @@ function SalesmanPlan({ u, date }) {
   const { t, n } = L;
   const { rows } = usePlan(state, u.id, date);
   const past = date < todayIso();
-  const mark = (r) => (r.status === 'visited' ? ['green', r.unplanned ? 'Visited · extra' : 'Visited'] : past ? ['red', 'Missed'] : ['grey', 'Planned']);
+  const mark = (r) => (r.status === 'visited' ? ['green', r.unplanned ? 'Visited · extra' : 'Visited'] : r.status === 'open' ? ['amber', 'Checked in'] : past ? ['red', 'Missed'] : ['grey', 'Planned']);
   return (
     <div className="list">
       <div className="li"><UserAvatar u={u} /><div className="main-t"><div className="t">{L.userName(u)}</div><div className="s">{t('{n} planned', { n: n(rows.filter((r) => !r.unplanned).length, 'visit') })}</div></div></div>

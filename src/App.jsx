@@ -4,7 +4,7 @@ import Shell from './components/Shell.jsx';
 import { Login, Settings, HOME } from './screens/shared.jsx';
 import { STodayPage, SCustomers, CustomerPage, CheckIn, VisitForm, NewOrder, ClaimEditor, MyClaims, Week } from './screens/salesman.jsx';
 import { Review, ClaimDetail, AllClaims, ExportPage } from './screens/accountant.jsx';
-import { BToday, BMap, Team, Profile, Reports } from './screens/boss.jsx';
+import { BToday, BMap, Attention, Team, Profile, Reports } from './screens/boss.jsx';
 import { PlanVisits, TeamPlans } from './screens/plan.jsx';
 import { CustomerForm, OrderDetail, TeamAdmin, UserForm, ImportCustomers } from './screens/details.jsx';
 
@@ -48,6 +48,7 @@ export default function App() {
             <Route path="/a/export" element={<Guard role="accountant"><ExportPage /></Guard>} />
             <Route path="/b/today" element={<Guard role="boss"><BToday /></Guard>} />
             <Route path="/b/plans" element={<Guard role="boss"><TeamPlans /></Guard>} />
+            <Route path="/b/attention" element={<Guard role="boss"><Attention /></Guard>} />
             <Route path="/b/map" element={<Guard role="boss"><BMap /></Guard>} />
             <Route path="/b/team" element={<Guard role="boss"><Team /></Guard>} />
             <Route path="/b/team/:id" element={<Guard role="boss"><Profile /></Guard>} />

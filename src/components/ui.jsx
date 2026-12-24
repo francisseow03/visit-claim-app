@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Camera, MapPin } from 'lucide-react';
 import { initials } from '../lib/format.js';
 import { AREA_LIST, areaCenter } from '../data/seed.js';
+import { proofOf, onMap } from '../data/derived.js';
 import { useI18n } from '../lib/i18n.jsx';
 
 export const Avatar = ({ name, text, sm }) => <div className={'avatar' + (sm ? ' sm' : '')}>{text || initials(name)}</div>;
@@ -106,6 +107,21 @@ export function PhotoViewer({ src, kind, onClose }) {
       <button className="btn block" style={{ marginTop: 14 }} onClick={onClose}>{t('Close')}</button>
     </Sheet>
   );
+}
+
+// What a check-in proves, in words: how far from the customer, or what is missing.
+export function Proof({ v }) {
+  const L = useI18n();
+  const { t } = L;
+  const p = proofOf(v);
+  const loc = p.dist != null ? t('{d} from customer', { d: L.dist(p.dist) }) : t(p.loc === 'none' ? 'Location not confirmed' : 'Distance not checked');
+  return <><span className={p.loc === 'far' || p.loc === 'none' ? 'warn-t' : undefined}>{loc}</span>{!p.photo && <> · <span className="warn-t">{t('No photo')}</span></>}</>;
+}
+// Says how many check-ins a map leaves out, so a missing pin is never a mystery.
+export function OffMap({ state, visits }) {
+  const { t, n } = useI18n();
+  const off = visits.length - onMap(state, visits).length;
+  return off ? <div className="small muted" style={{ marginTop: 8 }}>{t('{n} not on the map: no confirmed location, or too far away.', { n: n(off, 'checkin') })}</div> : null;
 }
 
 // ---------- Map: a drawn map of Johor Bahru and Kulai with pins placed by their coordinates ----------

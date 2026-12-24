@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { Bell, MapPin, Map as MapIcon, ChevronRight, Plus, Search, Camera, Check, Fuel, Utensils, Milestone, ShoppingBag, Pencil, Calendar, TriangleAlert, Trash2, Navigation, Phone, ReceiptText, Info } from 'lucide-react';
-import { useStore, useMe, visitsFor, ordersForVisits, claimTotal, weekVisits, customer as getCustomer, MEAL_NO_RECEIPT_LIMIT, user as getUser } from '../data/store.jsx';
-import { todayIso, weekDays, addDays, monthKey } from '../lib/dates.js';
+import { useStore, useMe, visitsFor, ordersForVisits, claimTotal, weekVisits, customer as getCustomer, MEAL_NO_RECEIPT_LIMIT, MAP_M, CLAIM_DAYS, user as getUser, proofOf, distanceTo, metres, unfinished, unclaimedDays, claimDays, claimChecks, needsReceipt, photoKey, receiptUsed, orderUsed, toFollowUp } from '../data/store.jsx';
+import { todayIso, weekDays, addDays, monthKey, daysBetween } from '../lib/dates.js';
 import { rm, rm0, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
-import { areaCenter, AREA_LIST } from '../data/seed.js';
-import { Avatar, Pill, PageHeader, Stat, Sheet, Photo, PhotoButton, PhotoViewer, MapView, Bars, useGeo, directionsUrl, Empty } from '../components/ui.jsx';
+import { Avatar, Pill, PageHeader, Stat, Sheet, Photo, PhotoButton, PhotoViewer, MapView, Bars, useGeo, directionsUrl, Empty, Proof } from '../components/ui.jsx';
 import { VisitAssist, ReceiptAssist, DictateButton } from '../components/ai.jsx';
 import { FileSpreadsheet } from 'lucide-react';
 
@@ -18,16 +17,18 @@ export const StatusPill = ({ s }) => { const { t } = useI18n(); return <Pill ton
 export const TypePill = ({ type }) => { const { t } = useI18n(); return <Pill tone="grey" nodot>{t(type === 'potential' ? 'Potential' : 'Existing')}</Pill>; };
 const ITEM = { petrol: ['Petrol', Fuel], toll: ['Toll', Milestone], meal: ['Meal', Utensils] };
 
-// Today's plan for one salesman, with each stop marked visited, next or planned.
+// Today's plan for one salesman, with each stop marked visited, open (checked in, form not saved), next or planned.
 export function usePlan(state, userId, date) {
   return useMemo(() => {
     const visits = visitsFor(state, userId, date);
     const plans = state.plans.filter((p) => p.userId === userId && p.date === date).sort((a, b) => a.time.localeCompare(b.time));
+    const open = unfinished(state, userId).filter((v) => v.date === date);
     let nextSet = false;
     const rows = plans.map((p) => {
-      const v = visits.find((x) => x.customerId === p.customerId);
+      const done = visits.find((x) => x.customerId === p.customerId);
+      const v = done || open.find((x) => x.customerId === p.customerId);
       let status = 'planned';
-      if (v) status = 'visited'; else if (!nextSet) { status = 'next'; nextSet = true; }
+      if (done) status = 'visited'; else if (v) status = 'open'; else if (!nextSet) { status = 'next'; nextSet = true; }
       return { plan: p, c: getCustomer(state, p.customerId), visit: v, status };
     });
     const extra = visits.filter((v) => !plans.some((p) => p.customerId === v.customerId)).map((v) => ({ plan: { id: 'x' + v.id, time: v.time }, c: getCustomer(state, v.customerId), visit: v, status: 'visited', unplanned: true }));
@@ -39,8 +40,8 @@ function PlanRow({ r }) {
   const nav = useNavigate();
   const L = useI18n();
   const { t } = L;
-  const tone = r.status === 'visited' ? 'green' : r.status === 'next' ? 'teal' : 'grey';
-  const label = r.status === 'visited' ? t(r.unplanned ? 'Visited · extra' : 'Visited') : t(r.status === 'next' ? 'Next' : 'Planned');
+  const tone = { visited: 'green', open: 'amber', next: 'teal' }[r.status] || 'grey';
+  const label = r.status === 'visited' ? t(r.unplanned ? 'Visited · extra' : 'Visited') : t({ open: 'Not finished', next: 'Next' }[r.status] || 'Planned');
   const sub = r.visit ? `${t(r.c.area)} · ${t('checked in {time}', { time: L.fmtTime(r.visit.time) })}` : `${t(r.c.area)}${r.c.type === 'potential' ? ' · ' + t('potential') : ''}`;
   return (
     <button className="li" onClick={() => nav(r.visit ? `/s/visit/${r.visit.id}` : `/s/customers/${r.c.id}`)}>
@@ -49,6 +50,84 @@ function PlanRow({ r }) {
       <div className="end"><span className="small muted">{L.fmtTime(r.plan.time)}</span><Pill tone={tone}>{label}</Pill></div>
       <ChevronRight size={18} className="chev" />
     </button>
+  );
+}
+
+// "2 days overdue", "Due today" or "Due Sat, 26 Dec".
+export function dueText(L, due, today) {
+  const k = daysBetween(due, today);
+  if (k > 1) return L.t('{n} days overdue', { n: k });
+  return k === 1 ? L.t('Due yesterday') : k === 0 ? L.t('Due today') : L.t('Due {date}', { date: L.fmtDate(due) });
+}
+
+// Follow-ups that are due and complaints still open, on the salesman's Today page.
+function FollowUps() {
+  const { state, actions } = useStore();
+  const me = useMe();
+  const L = useI18n();
+  const { t } = L;
+  const [all, setAll] = useState(false);
+  const today = todayIso();
+  const rows = toFollowUp(state, me.id, today);
+  if (!rows.length) return null;
+  const close = ({ v, complaint }) => {
+    const before = { resolvedAt: v.resolvedAt || null, followUpDone: v.followUpDone || null };
+    actions.updateVisit(v.id, { followUpDone: today, ...(complaint ? { resolvedAt: today } : {}) });
+    actions.toast(t(complaint ? 'Complaint resolved' : 'Follow-up done'), () => actions.updateVisit(v.id, before));
+  };
+  return (
+    <div>
+      <div className="section-h" style={{ marginTop: 0 }}><h2>{t('To follow up')}</h2><span className="small muted">{rows.length}</span></div>
+      <div className="list">
+        {(all ? rows : rows.slice(0, 3)).map((r) => {
+          const plan = state.plans.filter((p) => p.userId === me.id && p.customerId === r.c.id && p.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+          return (
+            <div key={r.v.id} className="li todo">
+              <Link to={`/s/visit/${r.v.id}`} className="todo-t">
+                <div className="row between"><span className="t ellipsis">{r.c.name}</span><Pill tone={r.complaint || r.due < today ? 'red' : 'amber'}>{r.complaint ? t('Open complaint') : dueText(L, r.due, today)}</Pill></div>
+                <div className="s">{t(r.v.nextStep || r.v.notes) || t('{purpose} visit', { purpose: t(r.v.purpose) })}</div>
+              </Link>
+              <div className="row todo-a">
+                {plan ? <span className="small muted">{plan.date === today ? t('Planned for today') : t('Planned for {date}', { date: L.fmtDate(plan.date) })}</span> : <Link className="btn sm" to={`/s/plan?add=${r.c.id}`}><Calendar size={15} /> {t('Plan a visit')}</Link>}
+                <button className="btn sm" onClick={() => close(r)}><Check size={15} /> {t(r.complaint ? 'Resolved' : 'Done')}</button>
+              </div>
+            </div>
+          );
+        })}
+        {!all && rows.length > 3 && <button className="li more" onClick={() => setAll(true)}>{t('Show all {n}', { n: rows.length })}</button>}
+      </div>
+    </div>
+  );
+}
+
+// Things the salesman started and left: check-ins without a saved form, and days with visits but no claim.
+function Unfinished() {
+  const { state } = useStore();
+  const me = useMe();
+  const L = useI18n();
+  const { t } = L;
+  const today = todayIso();
+  return unfinished(state, me.id).map((v) => (
+    <Link key={v.id} to={`/s/visit/${v.id}`} className="alert amber">
+      <TriangleAlert size={18} />
+      <div style={{ flex: 1 }}><b>{t('Finish your visit')}</b><div>{getCustomer(state, v.customerId).name} · {v.date === today ? '' : L.fmtDate(v.date) + ', '}{t('checked in {time}', { time: L.fmtTime(v.time) })}</div></div>
+      <ChevronRight size={18} />
+    </Link>
+  ));
+}
+function NotClaimed() {
+  const { state } = useStore();
+  const me = useMe();
+  const L = useI18n();
+  const { t } = L;
+  const days = unclaimedDays(state, me.id, todayIso());
+  if (!days.length) return null;
+  return (
+    <Link to={days.length === 1 ? `/s/claim?date=${days[0].date}` : '/s/claims?new=1'} className="card pad row">
+      <Calendar size={22} style={{ color: 'var(--amber-ink)' }} />
+      <div style={{ flex: 1 }}><b>{t('Not claimed yet')}</b><div className="small muted">{days.map((d) => L.fmtDate(d.date)).join(L.zh ? '、' : '; ')}</div></div>
+      <ChevronRight size={18} className="chev" />
+    </Link>
   );
 }
 
@@ -93,7 +172,9 @@ export function STodayPage() {
           <div className="big">{n(wk.length, 'visit')}</div>
           <div className="small" style={{ marginTop: 10, opacity: 0.9 }}>{t('{done} of {total} customers visited today', { done: visitedPlanned, total: plannedCount })}</div>
         </div>
-        {next ? <NextCard r={next} /> : <div className="alert teal"><Check size={18} /><div>{t("All of today's planned customers are visited. You can claim today's petrol and toll now.")}</div></div>}
+        <Unfinished />
+        {next ? <NextCard r={next} /> : plannedCount > 0 && visitedPlanned === plannedCount && <div className="alert teal"><Check size={18} /><div>{t("All of today's planned customers are visited. You can claim today's petrol and toll now.")}</div></div>}
+        <FollowUps />
         <div>
           <div className="section-h"><h2>{t("Today's plan")}</h2><Link to="/s/plan">{t('Add to plan')}</Link></div>
           {rows.length ? <div className="list">{rows.map((r) => <PlanRow key={r.plan.id} r={r} />)}</div> : <Empty>{t('No customers planned for today. Tap Add to plan.')}</Empty>}
@@ -103,10 +184,12 @@ export function STodayPage() {
           <div style={{ flex: 1 }}><b>{t("Today's claim")}</b><div className="small muted">{t('{n} added', { n: n(visits.length, 'visit') })} · {claimLine}</div></div>
           <ChevronRight size={18} className="chev" />
         </Link>
+        <NotClaimed />
       </div>
 
       {/* Desktop layout */}
       <div className="desktop-only stack" style={{ gap: 22 }}>
+        <Unfinished />
         <div className="grid g3d">
           <Stat k={t('Visits this week')} v={wk.length} s={L.fmtDayMonth(days[0]) + ' – ' + L.fmtDayMonth(days[5])} />
           <Stat k={t('Visited today')} v={`${visitedPlanned} / ${plannedCount}`} s={next ? t('Next at {time}', { time: L.fmtTime(next.plan.time) }) : t('Plan done')} />
@@ -118,6 +201,7 @@ export function STodayPage() {
               <div className="row between pad" style={{ borderBottom: '1px solid var(--line)' }}><h2 style={{ fontSize: 18 }}>{t("Today's plan")}</h2><Link to="/s/plan" className="btn ghost sm"><Plus size={16} /> {t('Add to plan')}</Link></div>
               {rows.map((r) => <PlanRow key={r.plan.id} r={r} />)}
             </div>
+            <FollowUps />
             <div className="card pad">
               <h2 style={{ fontSize: 18 }}>{t('Visits by day')}</h2>
               <Bars data={days.map((d) => ({ label: L.dayShort(d), v: wk.filter((v) => v.date === d).length, on: d === today, tone: d === today ? 'amber' : '' }))} />
@@ -126,13 +210,14 @@ export function STodayPage() {
           <div className="stack" style={{ gap: 22 }}>
             <div className="card pad">
               <h2 style={{ fontSize: 18, marginBottom: 12 }}>{t("Today's route")}</h2>
-              <MapView points={rows.map((r) => ({ lat: r.c.lat, lng: r.c.lng, label: r.c.name.split(' ').slice(0, 2).join(' '), color: r.status === 'visited' ? '#12786a' : r.status === 'next' ? '#f59e0b' : '#98a2b3' }))} aspect={0.62} />
+              <MapView points={rows.map((r) => ({ lat: r.c.lat, lng: r.c.lng, label: r.c.name.split(' ').slice(0, 2).join(' '), color: r.status === 'visited' ? '#12786a' : ['next', 'open'].includes(r.status) ? '#f59e0b' : '#98a2b3' }))} aspect={0.62} />
               <div className="small muted" style={{ marginTop: 10 }}>{n(rows.length, 'stop')} · {t('green visited, amber next')}</div>
             </div>
             <div className="card pad" style={{ background: 'var(--amber-soft)', borderColor: '#fbe3bb' }}>
               <div className="row"><ReceiptText size={22} style={{ color: 'var(--amber-ink)' }} /><div><b>{t("Today's claim")}</b><div className="small muted">{t('{n} added so far', { n: n(visits.length, 'visit') })} · {todayClaim?.items.length ? rm(todayTotal) : t('no expenses yet')}</div></div></div>
               <Link to="/s/claim" className="btn block" style={{ marginTop: 12 }}>{t("Open today's claim")}</Link>
             </div>
+            <NotClaimed />
             <div className="card pad">
               <h2 style={{ fontSize: 18, marginBottom: 8 }}>{t('My recent claims')}</h2>
               {recent.map((c) => (
@@ -238,9 +323,9 @@ export function CustomerPage({ boss }) {
                 const o = orders.filter((x) => x.visitId === v.id);
                 return (
                   <Link key={v.id} to={`${base}/visit/${v.id}`} className="card pad stack" style={{ gap: 6 }}>
-                    <div className="row between"><span className="small muted">{L.fmtDate(v.date)}, {L.fmtTime(v.time)} · {L.userName(getUser(state, v.userId))}</span>{o.length ? <Pill tone="green">{t('{amount} order', { amount: rm0(sum(o, (x) => x.amount)) })}</Pill> : <Pill tone="grey" nodot>{t(v.purpose)}</Pill>}</div>
+                    <div className="row between"><span className="small muted">{L.fmtDate(v.date)}, {L.fmtTime(v.time)} · {L.userName(getUser(state, v.userId))}</span>{o.length ? <Pill tone="green">{t('{amount} order', { amount: rm0(sum(o, (x) => x.amount)) })}</Pill> : v.purpose === 'Complaint' && !v.resolvedAt ? <Pill tone="red">{t('Open complaint')}</Pill> : <Pill tone="grey" nodot>{t(v.purpose)}</Pill>}</div>
                     {v.notes && <div>{t(v.notes)}</div>}
-                    {v.nextStep && <div className="small" style={{ background: 'var(--grey-soft)', borderRadius: 8, padding: '6px 10px' }}><Pencil size={13} style={{ color: 'var(--teal)', verticalAlign: -2 }} /> {t('Next: {step}', { step: t(v.nextStep) })}</div>}
+                    {v.nextStep && <div className="small" style={{ background: 'var(--grey-soft)', borderRadius: 8, padding: '6px 10px' }}><Pencil size={13} style={{ color: 'var(--teal)', verticalAlign: -2 }} /> {t('Next: {step}', { step: t(v.nextStep) })}{v.followUp ? ` · ${L.fmtDate(v.followUp)}` : ''}</div>}
                     {!v.notes && <div className="small muted">{t('{purpose} visit', { purpose: t(v.purpose) })}</div>}
                   </Link>
                 );
@@ -280,29 +365,46 @@ export function CheckIn() {
   const [geo, locate] = useGeo();
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false); // the location doesn't back up this check-in, so ask before going on
+  const [savePin, setSavePin] = useState(true);
   if (!c) return <Empty>{t('Customer not found.')}</Empty>;
-  const already = state.visits.find((v) => v.customerId === c.id && v.userId === me.id && v.date === todayIso());
-  const go = async () => {
-    setBusy(true);
-    const g = geo.status === 'ok' ? geo : await locate();
-    const id = actions.checkIn({ userId: me.id, customerId: c.id, lat: g ? g.lat : c.lat, lng: g ? g.lng : c.lng, locSource: g ? 'gps' : 'customer', photo: photo || 'sample' });
+  const already = state.visits.filter((v) => v.customerId === c.id && v.userId === me.id && v.date === todayIso()).pop();
+  const judge = (g) => proofOf({ locSource: g ? 'gps' : 'none', acc: g?.acc, dist: g ? distanceTo(c, g) : null, photo });
+  const weak = (g) => ['far', 'none'].includes(judge(g).loc);
+  const here = geo.status === 'ok' ? geo : null;
+  const proof = judge(here);
+  const finish = (g) => {
+    const id = actions.checkIn({ userId: me.id, customerId: c.id, geo: g, photo, savePin: !!c.approx && savePin && g?.acc <= 100 });
     nav(`/s/visit/${id}`, { replace: true });
   };
-  const locText = geo.status === 'ok' ? t('Found, accurate to about {m} m', { m: geo.acc }) : geo.status === 'finding' ? t('Finding where you are…') : geo.status === 'denied' ? t("Location is off or blocked, so the customer's address is used") : geo.status === 'none' ? t("This browser can't share location, so the customer's address is used") : t('Saved once, when you check in');
+  const find = async () => { setAsk(false); setBusy(true); const g = await locate(); setBusy(false); setAsk(weak(g)); return g; };
+  const go = async () => {
+    if (ask) return finish(here);
+    const g = here || await find();
+    if (weak(g)) setAsk(true); else finish(g);
+  };
+  const locText = here ? (proof.dist != null ? t('{d} from customer', { d: L.dist(proof.dist) }) : t('Found, accurate to about {d}', { d: L.dist(here.acc) })) : t({ finding: 'Finding where you are…', denied: 'Location is off or blocked', none: "This browser can't share location" }[geo.status] || 'Saved once, when you check in');
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
       <PageHeader back title={t('Check in')} sub={c.name} />
-      {already && <div className="alert amber small"><Info size={16} /><div>{t('You already checked in here today at {time}.', { time: L.fmtTime(already.time) })} <Link to={`/s/visit/${already.id}`} style={{ textDecoration: 'underline' }}>{t('Open that visit')}</Link></div></div>}
+      {already && <div className="alert amber small"><Info size={16} /><div>{t('You already checked in here today at {time}.', { time: L.fmtTime(already.time) })} <Link to={`/s/visit/${already.id}`} style={{ textDecoration: 'underline' }}>{t(already.saved === false ? 'Finish that visit' : 'Open that visit')}</Link></div></div>}
       <div className="card pad stack">
-        <MapView points={[{ lat: c.lat, lng: c.lng, label: c.name.split(' ').slice(0, 3).join(' ') }, ...(geo.status === 'ok' ? [{ lat: geo.lat, lng: geo.lng, color: '#2563eb', label: t('You') }] : [])]} aspect={0.5} />
+        <MapView points={[{ lat: c.lat, lng: c.lng, label: c.name.split(' ').slice(0, 3).join(' ') }, ...(here && metres(here, c) <= MAP_M ? [{ lat: here.lat, lng: here.lng, color: '#2563eb', label: t('You') }] : [])]} aspect={0.5} />
         <div className="small muted">{c.address}</div>
       </div>
       <div className="card pad stack">
-        <div className="row"><Navigation size={18} style={{ color: 'var(--teal)' }} /><div style={{ flex: 1 }}><b>{t('Location')}</b><div className="small muted">{locText}</div></div>{geo.status === 'ok' && <Check size={18} style={{ color: 'var(--green)' }} />}</div>
-        <div className="row"><Camera size={18} style={{ color: 'var(--teal)' }} /><div style={{ flex: 1 }}><b>{t('Photo of the shop')}</b><div className="small muted">{photo ? t('Photo ready') : t('Optional in this demo; a sample picture is used if you skip it')}</div></div>{photo && <Photo src={photo} size="sm" />}</div>
+        <div className="row"><Navigation size={18} style={{ color: 'var(--teal)' }} /><div style={{ flex: 1 }}><b>{t('Location')}</b><div className="small muted">{locText}</div></div>{here && !weak(here) && <Check size={18} style={{ color: 'var(--green)' }} />}</div>
+        {ask && (
+          <div className="alert amber small"><TriangleAlert size={16} /><div>
+            {proof.loc === 'far' ? t("You're {d} from this customer. You can still check in, and the accountant will see the distance.", { d: L.dist(proof.dist) }) : t("Your location couldn't be confirmed. Turn on location and try again, or check in anyway and the accountant will see that it isn't confirmed.")}
+            <button className="btn sm" style={{ marginTop: 10, display: 'flex' }} disabled={busy} onClick={find}><Navigation size={15} /> {t('Try again')}</button>
+          </div></div>
+        )}
+        {c.approx && <label className="row small" style={{ alignItems: 'flex-start' }}><input type="checkbox" className="check" style={{ flex: 'none', margin: 0 }} checked={savePin} onChange={(e) => setSavePin(e.target.checked)} /><span>{t("This customer's exact location isn't set yet. Save this spot as their location.")}</span></label>}
+        <div className="row"><Camera size={18} style={{ color: 'var(--teal)' }} /><div style={{ flex: 1 }}><b>{t('Photo of the shop')}</b><div className="small muted">{photo ? t('Photo ready') : t('Optional. The accountant sees “No photo” if you skip it.')}</div></div>{photo && <Photo src={photo} size="sm" />}</div>
         <PhotoButton onPhoto={(p) => { setPhoto(p); if (!p) actions.toast(t("That photo couldn't be read")); }} className="btn"><Camera size={18} /> {photo ? t('Retake photo') : t('Take photo')}</PhotoButton>
       </div>
-      <div className="sticky-foot"><div className="inner"><button className="btn primary block" disabled={busy} onClick={go}><MapPin size={18} /> {busy ? t('Checking in…') : t('Check in now')}</button></div></div>
+      <div className="sticky-foot"><div className="inner"><button className="btn primary block" disabled={busy} onClick={go}><MapPin size={18} /> {busy ? t('Finding where you are…') : t(ask ? 'Check in anyway' : 'Check in now')}</button></div></div>
       <div className="has-foot mobile-only" />
     </div>
   );
@@ -321,21 +423,34 @@ export function VisitForm() {
   const bossView = loc.pathname.startsWith('/b/');
   const v = state.visits.find((x) => x.id === id);
   // Sample notes are shown in the chosen language; anything typed stays as typed.
-  const [form, setForm] = useState(() => v && { purpose: v.purpose, notes: t(v.notes), customerType: v.customerType, nextStep: t(v.nextStep), followUp: v.followUp || addDays(todayIso(), 3) });
+  const [form, setForm] = useState(() => v && { purpose: v.purpose, notes: t(v.notes), customerType: v.customerType, nextStep: t(v.nextStep), followUp: v.followUp || '' });
   const [view, setView] = useState(null);
+  const [removing, setRemoving] = useState(false);
   if (!v) return <Empty>{t('Visit not found.')}</Empty>;
   const c = getCustomer(state, v.customerId);
   const mine = !bossView && v.userId === me.id;
   const orders = state.orders.filter((o) => o.visitId === v.id);
-  const save = (then) => { actions.updateVisit(v.id, { ...form, saved: true }); if (!then) { actions.toast(t('Visit saved')); nav('/s/today'); } else then(); };
+  const open = v.saved === false;
+  const today = todayIso();
+  const canResolve = !bossView && (v.userId === me.id || c.ownerId === me.id);
+  // A new follow-up date opens the reminder again.
+  const save = (then) => { actions.updateVisit(v.id, { ...form, saved: true, followUpDone: form.followUp === v.followUp ? v.followUpDone || null : null }); if (!then) { actions.toast(t('Visit saved')); nav('/s/today'); } else then(); };
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <PageHeader back={bossView ? true : '/s/today'} title={t('Visit · {name}', { name: c.name })} sub={`${L.fmtDate(v.date)}, ${t('checked in {time}', { time: L.fmtTime(v.time) })}`} />
+      {open && mine && <div className="alert amber small"><Info size={16} /><div style={{ flex: 1 }}>{t('This visit only counts after you save it.')} <button className="linkbtn" onClick={() => setRemoving(true)}>{t('Remove this check-in')}</button></div></div>}
+      {!open && v.purpose === 'Complaint' && (
+        <div className={'alert ' + (v.resolvedAt ? 'grey' : 'red')} style={{ alignItems: 'center' }}>
+          {v.resolvedAt ? <Check size={18} /> : <TriangleAlert size={18} />}
+          <div style={{ flex: 1 }}>{v.resolvedAt ? t('Complaint resolved on {date}', { date: L.fmtDate(v.resolvedAt) }) : t('This complaint is still open.')}</div>
+          {canResolve && <button className="btn sm" onClick={() => actions.updateVisit(v.id, { resolvedAt: v.resolvedAt ? null : today })}>{t(v.resolvedAt ? 'Open again' : 'Mark resolved')}</button>}
+        </div>
+      )}
       <div className="card pad row">
         <Photo src={v.photo} size="lg" onClick={() => setView(v.photo)} />
-        <div style={{ flex: 1 }}><b>{t('Checked in {time}', { time: L.fmtTime(v.time) })}</b><div className="small muted">{v.locSource === 'gps' ? t('Location and photo saved') : t("Photo saved · location from the customer's address")}</div></div>
-        {mine && <PhotoButton className="btn ghost sm" onPhoto={(p) => p && actions.updateVisit(v.id, { photo: p })}><Camera size={16} /> {t('Retake')}</PhotoButton>}
+        <div style={{ flex: 1 }}><b>{t('Checked in {time}', { time: L.fmtTime(v.time) })}</b><div className="small muted"><Proof v={v} /></div>
+        {mine && v.date === today && <PhotoButton className="linkbtn photo-link" onPhoto={(p) => p && actions.updateVisit(v.id, { photo: p })}><Camera size={16} /> {t(v.photo ? 'Retake photo' : 'Add photo')}</PhotoButton>}</div>
       </div>
       <div className="card pad stack">
         <div className="field"><span>{t('Purpose of visit')}</span><div className="chips">{PURPOSES.map((p) => <button key={p} disabled={!mine} className={'chip' + (form.purpose === p ? ' on' : '')} onClick={() => setForm({ ...form, purpose: p })}>{t(p)}</button>)}</div></div>
@@ -346,7 +461,11 @@ export function VisitForm() {
         </div>}
         <div className="field"><span>{t('Customer type')}</span><div className="segment">{[['existing', 'Existing'], ['potential', 'Potential']].map(([k, l]) => <button key={k} disabled={!mine} className={form.customerType === k ? 'on' : ''} onClick={() => setForm({ ...form, customerType: k })}>{t(l)}</button>)}</div></div>
         <label className="field"><span>{t('Next step')}</span><input className="input" disabled={!mine} value={form.nextStep} onChange={set('nextStep')} placeholder={t('e.g. Send quotation for tile adhesive')} /></label>
-        <label className="field"><span>{t('Follow-up date')}</span><input className="input" type="date" disabled={!mine} value={form.followUp} onChange={set('followUp')} /></label>
+        <div className="field"><span>{t('Follow-up date')}</span>
+          {mine && <div className="chips">{[[0, 'None'], [3, 'In 3 days'], [7, 'In 1 week'], [14, 'In 2 weeks']].map(([k, l]) => { const d = k ? addDays(today, k) : ''; return <button key={k} type="button" className={'chip' + (form.followUp === d ? ' on' : '')} onClick={() => setForm({ ...form, followUp: d })}>{t(l)}</button>; })}</div>}
+          <input className="input" type="date" aria-label={t('Follow-up date')} disabled={!mine} value={form.followUp} onChange={set('followUp')} />
+          {mine && <span className="tiny muted">{v.followUpDone && form.followUp === v.followUp ? t('Marked done on {date}', { date: L.fmtDate(v.followUpDone) }) : t("It shows on your Today page when it's due.")}</span>}
+        </div>
       </div>
       {orders.length > 0 && (
         <div className="list">{orders.map((o) => <Link key={o.id} to={`${bossView ? '/b' : '/s'}/orders/${o.id}`} className="li"><ShoppingBag size={20} style={{ color: 'var(--teal)' }} /><div className="main-t"><div className="t">{o.number}</div><div className="s">{t('Order from this visit')}</div></div><b>{rm(o.amount)}</b><ChevronRight size={18} className="chev" /></Link>)}</div>
@@ -357,15 +476,28 @@ export function VisitForm() {
       </div></div>}
       <div className="has-foot mobile-only" />
       <PhotoViewer src={view} onClose={() => setView(null)} />
+      <Sheet open={removing} onClose={() => setRemoving(false)} title={t('Remove this check-in?')}>
+        <p className="muted" style={{ marginBottom: 16 }}>{t('Use this if you checked in at the wrong customer. It can’t be undone.')}</p>
+        <div className="btn-row"><button className="btn" onClick={() => setRemoving(false)}>{t('Cancel')}</button><button className="btn danger" onClick={() => { nav('/s/today', { replace: true }); actions.removeVisit(v.id); actions.toast(t('Check-in removed')); }}><Trash2 size={18} /> {t('Remove')}</button></div>
+      </Sheet>
     </div>
   );
+}
+
+// Warns when an order or invoice number is already recorded somewhere else.
+export function OrderUsed({ number, exceptId }) {
+  const { state } = useStore();
+  const L = useI18n();
+  const o = orderUsed(state, number, exceptId);
+  return o ? <div className="alert amber small"><TriangleAlert size={16} /><div>{L.t('{no} is already recorded by {who} on {date}. Check the number before you save.', { no: o.number, who: L.userName(getUser(state, o.userId)), date: L.fmtDate(o.date) })}</div></div> : null;
 }
 
 export function NewOrder() {
   const { id } = useParams();
   const { state, actions } = useStore();
   const nav = useNavigate();
-  const { t } = useI18n();
+  const L = useI18n();
+  const { t } = L;
   const v = state.visits.find((x) => x.id === id);
   const [number, setNumber] = useState('');
   const [amount, setAmount] = useState('');
@@ -379,9 +511,10 @@ export function NewOrder() {
   };
   return (
     <div className="stack" style={{ maxWidth: 640 }}>
-      <PageHeader back title={t('New order')} sub={`${c.name} · ${t("from today's visit")}`} />
+      <PageHeader back title={t('New order')} sub={`${c.name} · ${v.date === todayIso() ? t("from today's visit") : t('From the visit on {date}', { date: L.fmtDate(v.date) })}`} />
       <div className="card pad stack">
         <label className="field"><span>{t('Order or invoice number')}</span><input className="input" value={number} onChange={(e) => setNumber(e.target.value)} placeholder={t('e.g. INV-26114')} autoFocus /></label>
+        <OrderUsed number={number} />
         <label className="field"><span>{t('Amount (RM)')}</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0.00" /></label>
         <div className="small muted">{t('The number comes from the system that issues the invoice. The app only records it against this visit.')}</div>
       </div>
@@ -391,6 +524,13 @@ export function NewOrder() {
 }
 
 // ---------- Claims ----------
+const itemNames = (L, items) => [...new Set(items.map((i) => L.t(ITEM[i.type][0])))].join(L.zh ? '、' : ', ');
+// How a salesman reads "this receipt photo was used before".
+function usedText(L, me, other, claimId) {
+  if (other.claim.id === claimId) return L.t('The same receipt photo is used twice in this claim');
+  return other.claim.userId === me.id ? L.t('This receipt photo is already in your claim for {date}', { date: L.fmtDate(other.claim.date) }) : L.t("This receipt photo is already in another salesman's claim");
+}
+
 export function ClaimEditor({ claimId }) {
   const { state, actions } = useStore();
   const me = useMe();
@@ -398,10 +538,13 @@ export function ClaimEditor({ claimId }) {
   const L = useI18n();
   const { t, n } = L;
   const params = useParams();
+  const [query] = useSearchParams();
   const id = claimId || params.id;
   const today = todayIso();
-  const claim = id ? state.claims.find((c) => c.id === id) : state.claims.find((c) => c.userId === me.id && c.date === today);
-  const date = claim ? claim.date : today;
+  const asked = query.get('date');
+  const day = asked && asked <= today && asked >= addDays(today, -CLAIM_DAYS) ? asked : today;
+  const claim = id ? state.claims.find((c) => c.id === id) : state.claims.find((c) => c.userId === me.id && c.date === day);
+  const date = claim ? claim.date : day;
   const owner = claim ? claim.userId : me.id;
   const [sheet, setSheet] = useState(null);
   const [view, setView] = useState(null);
@@ -413,6 +556,17 @@ export function ClaimEditor({ claimId }) {
   const status = claim?.status || 'draft';
   const rejection = claim?.status === 'rejected' ? [...claim.log].reverse().find((l) => l.decision === 'rejected') : null;
   const receipts = items.filter((i) => i.receipt).length;
+  const open = unfinished(state, owner).filter((v) => v.date === date);
+  const chk = claim && claimChecks(state, claim);
+  const [warn, setWarn] = useState(false);
+  // What the accountant would send back, said before sending instead of after.
+  const problems = !chk ? [] : [...new Set([
+    chk.missing.length && t('Receipt missing for {items}', { items: itemNames(L, chk.missing) }),
+    ...chk.usedReceipts.map((x) => usedText(L, me, x.other, claim.id)),
+    ...chk.usedOrders.map((x) => t('Order number {no} is also recorded on {date}', { no: x.order.number, date: L.fmtDate(x.other.date) })),
+    !visits.length && t('No visits logged on this day'),
+    open.length && t('{n} not finished, so not counted', { n: n(open.length, 'visit') }),
+  ].filter(Boolean))];
   const submit = () => { actions.submitClaim(claim.id); actions.toast(t('Claim sent to the accountant')); nav('/s/claims'); };
   return (
     <div className="stack" style={{ maxWidth: 1100 }}>
@@ -435,7 +589,7 @@ export function ClaimEditor({ claimId }) {
                   <div key={type} className="li"><div className="avatar" style={{ borderRadius: 12, background: 'var(--teal-softer)' }}><Icon size={20} /></div><div className="main-t"><div className="t">{t(label)}</div><div className="s">{t('None claimed')}</div></div><b className="muted">{rm(0)}</b></div>
                 );
                 return its.map((i) => {
-                  const needs = !i.receipt && (type !== 'meal' || i.amount > MEAL_NO_RECEIPT_LIMIT);
+                  const needs = needsReceipt(i);
                   return (
                     <button key={i.id} className="li" onClick={() => (editable ? setSheet({ item: i }) : i.receipt && setView(i.receipt))}>
                       <div className="avatar" style={{ borderRadius: 12, background: 'var(--teal-softer)' }}><Icon size={20} /></div>
@@ -460,6 +614,7 @@ export function ClaimEditor({ claimId }) {
               );
             })}</div>
           ) : <div className="alert amber small"><TriangleAlert size={16} /><div>{t('No visits are logged for this day. The accountant will see this claim as having no visits.')}</div></div>}
+          {editable && open.map((v) => <Link key={v.id} to={`/s/visit/${v.id}`} className="alert amber small"><Info size={16} /><div style={{ flex: 1 }}>{t('Finish your visit to {name} so it counts here.', { name: getCustomer(state, v.customerId).name })}</div><ChevronRight size={16} /></Link>)}
           {claim?.log?.length > 0 && (
             <div className="card pad small stack" style={{ gap: 6 }}>
               <b>{t('History')}</b>
@@ -471,11 +626,18 @@ export function ClaimEditor({ claimId }) {
       </div>
       {editable && <div className="sticky-foot"><div className="inner">
         <div style={{ flex: '0 0 auto', marginRight: 'auto' }}><div className="tiny muted">{t('Total')}</div><b style={{ fontSize: 18 }}>{rm(total)}</b></div>
-        <button className="btn primary" style={{ flex: 1, maxWidth: 260 }} disabled={!claim || !items.length} onClick={submit}><Check size={18} /> {claim?.status === 'rejected' ? t('Send again') : t('Submit claim')}</button>
+        <button className="btn primary" style={{ flex: 1, maxWidth: 260 }} disabled={!claim || !items.length} onClick={() => (problems.length ? setWarn(true) : submit())}><Check size={18} /> {claim?.status === 'rejected' ? t('Send again') : t('Submit claim')}</button>
       </div></div>}
       <div className="has-foot mobile-only" />
       <ItemSheet key={sheet ? (sheet.item?.id || sheet.type) : 'none'} sheet={sheet} onClose={() => setSheet(null)} claim={claim} owner={owner} date={date} />
       <PhotoViewer src={view} kind="receipt" onClose={() => setView(null)} />
+      <Sheet open={warn} onClose={() => setWarn(false)} title={t('Check before you send')}>
+        <div className="stack">
+          {problems.map((p) => <div key={p} className="alert amber small"><TriangleAlert size={16} /><div>{p}</div></div>)}
+          <p className="small muted">{t('The accountant may send the claim back if this stays.')}</p>
+          <div className="btn-row"><button className="btn" onClick={submit}>{t('Send anyway')}</button><button className="btn primary" onClick={() => setWarn(false)}>{t('Go back and fix')}</button></div>
+        </div>
+      </Sheet>
     </div>
   );
 }
@@ -488,16 +650,20 @@ export function LogLine({ l }) {
 }
 
 function ItemSheet({ sheet, onClose, claim, owner, date }) {
-  const { actions } = useStore();
-  const { t } = useI18n();
+  const { state, actions } = useStore();
+  const me = useMe();
+  const L = useI18n();
+  const { t } = L;
   const editing = sheet?.item;
   const [type, setType] = useState(editing?.type || sheet?.type || 'petrol');
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '');
   const [receipt, setReceipt] = useState(editing?.receipt || null);
+  const fp = useMemo(() => (editing && receipt === editing.receipt ? editing.fp : photoKey(receipt)) || null, [receipt, editing]);
   if (!sheet) return null;
+  const used = receiptUsed(state, fp, claim?.id, editing?.id);
   const num = Number(amount);
   const save = () => {
-    const item = { type, amount: Math.round(num * 100) / 100, receipt };
+    const item = { type, amount: Math.round(num * 100) / 100, receipt, fp };
     if (editing) actions.updateItem(claim.id, editing.id, item); else actions.addItemToDay(owner, date, item);
     onClose();
   };
@@ -515,6 +681,7 @@ function ItemSheet({ sheet, onClose, claim, owner, date }) {
               {receipt && <button className="btn ghost sm" onClick={() => setReceipt(null)}>{t('Remove receipt')}</button>}
             </div>
           </div>
+          {used && <div className="alert amber small"><TriangleAlert size={16} /><div>{usedText(L, me, used, claim?.id)}</div></div>}
           <ReceiptAssist receipt={receipt} onRead={({ amount: a, type: ty }) => { if (a) setAmount(String(a)); if (ty) setType(ty); }} />
           {type === 'meal' && <span className="tiny muted">{t("Meals up to RM {n} don't need a receipt.", { n: MEAL_NO_RECEIPT_LIMIT })}</span>}
         </div>
@@ -535,6 +702,8 @@ export function MyClaims() {
   const { t, n } = L;
   const [f, setF] = useState('all');
   const [more, setMore] = useState(false);
+  const [query] = useSearchParams();
+  const [pick, setPick] = useState(query.get('new') === '1');
   const today = todayIso();
   const mine = state.claims.filter((c) => c.userId === me.id && (c.status !== 'draft' || c.items.length)).sort((a, b) => b.date.localeCompare(a.date));
   const month = monthKey(today);
@@ -543,7 +712,7 @@ export function MyClaims() {
   const shown = mine.filter((c) => f === 'all' || c.status === f || (f === 'approved' && c.status === 'paid'));
   return (
     <div className="stack">
-      <PageHeader title={t('My claims')} sub={L.monthName(month)} actions={<Link className="btn primary sm" to="/s/claim"><Plus size={16} /> {t("Today's claim")}</Link>} />
+      <PageHeader title={t('My claims')} sub={L.monthName(month)} actions={<button className="btn primary sm" onClick={() => setPick(true)}><Plus size={16} /> {t('New claim')}</button>} />
       <div className="grid g2">
         <Stat k={t('Paid this month')} v={rm0(sum(paid, claimTotal))} s={n(paid.length, 'claim')} />
         <Stat k={t('Waiting')} v={rm0(sum(waiting, claimTotal))} s={n(waiting.length, 'claim')} sTone="amber-ink" />
@@ -564,6 +733,18 @@ export function MyClaims() {
       </div>
       {!more && shown.length > 12 && <button className="btn block" onClick={() => setMore(true)}>{t('Show {n} older claims', { n: shown.length - 12 })}</button>}
       {!shown.length && <Empty icon={ReceiptText}>{t('No claims here.')}</Empty>}
+      <Sheet open={pick} onClose={() => setPick(false)} title={t('Which day are you claiming for?')}>
+        <p className="small muted" style={{ marginBottom: 12 }}>{t('You can claim for today and the past {n} days.', { n: CLAIM_DAYS })}</p>
+        <div className="list">
+          {claimDays(state, me.id, today).map(({ date, visits, claim }) => (
+            <button key={date} className="li" onClick={() => nav(claim ? `/s/claims/${claim.id}` : `/s/claim?date=${date}`)}>
+              <div className="main-t"><div className="t">{date === today ? t('Today') : L.fmtDate(date)}</div><div className="s">{visits.length ? n(visits.length, 'visit') : t('No visits')}</div></div>
+              {claim ? <StatusPill s={claim.status} /> : visits.length > 0 && <Pill tone="amber">{t('Not claimed yet')}</Pill>}
+              <ChevronRight size={18} className="chev" />
+            </button>
+          ))}
+        </div>
+      </Sheet>
     </div>
   );
 }

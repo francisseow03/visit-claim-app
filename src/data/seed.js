@@ -1,5 +1,6 @@
 // Sample data for the demo. Every name, company and amount here is made up.
 import { addDays, weekStart, weekDays, parse, pad, monthKey } from '../lib/dates.js';
+import { metres } from './derived.js';
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -79,6 +80,9 @@ const NOTES = [
   'Stock is still high, no order this round.',
   'Wants a demo of the new tile grout for their contractors.',
 ];
+const COMPLAINT = NOTES[4];
+// Customers nobody has visited for a while, and for how many days.
+const QUIET = { c6: 33, c16: 41, c31: 36 };
 const NEXT = ['Send quotation by Friday', 'Check credit limit', 'Bring samples next visit', 'Call back next week', 'Follow up on payment', 'Arrange delivery date'];
 
 function nearby(r, [lat, lng], spread = 0.012) {
@@ -111,7 +115,7 @@ export function makeSeed(today) {
     if (wd === 0) continue;
     const monthIdx = Math.max(0, 6 - Math.round((parse(today) - parse(d)) / (30.4 * 86400000)));
     for (const s of salesmen) {
-      const own = byOwner(s.id);
+      const own = byOwner(s.id).filter((c) => !QUIET[c.id] || d <= addDays(today, -QUIET[c.id]));
       let n = Math.max(0, Math.round(2 + r() * 3 * skill[s.id] - (wd === 6 ? 1.2 : 0)));
       if (r() < 0.03) n = 0;
       // Fixed cases the reviewer should see near today.
@@ -135,6 +139,9 @@ export function makeSeed(today) {
           customerType: c.type, notes: recent ? NOTES[Math.floor(r() * NOTES.length)] : '',
           nextStep: recent ? NEXT[Math.floor(r() * NEXT.length)] : '', followUp: '',
         };
+        v.dist = metres(v, c);
+        if (v.notes === COMPLAINT) v.purpose = 'Complaint'; else if (recent && v.purpose === 'Complaint') v.notes = COMPLAINT;
+        if (v.purpose === 'Complaint') v.resolvedAt = d;
         visits.push(v); dayVisits.push(v);
         if (r() < 0.22 * skill[s.id]) {
           const amount = Math.round((150 + r() * 430) * (1 + monthIdx * 0.012) / 10) * 10;
@@ -192,6 +199,7 @@ export function makeSeed(today) {
       const c = customers.find((x) => x.id === cid);
       const [lat, lng] = nearby(r, [c.lat, c.lng], 0.002);
       const v = { id: 'v' + ++vn, userId: uid, customerId: cid, date: today, time, lat, lng, locSource: 'gps', photo: 'sample', purpose: k === 1 ? 'New product' : 'Follow-up', customerType: c.type, notes: NOTES[(k + uid.length) % NOTES.length], nextStep: NEXT[(k + 2) % NEXT.length], followUp: '' };
+      v.dist = metres(v, c);
       visits.push(v);
       if (uid === 'u_nurul' && k === 1) orders.push({ id: 'o' + ++on, visitId: v.id, customerId: cid, userId: uid, date: today, number: `INV-${26000 + on}`, amount: 860 });
       if (uid === 'u_weiling' && k !== 1) orders.push({ id: 'o' + ++on, visitId: v.id, customerId: cid, userId: uid, date: today, number: `INV-${26000 + on}`, amount: 380 + k * 120 });
@@ -211,5 +219,49 @@ export function makeSeed(today) {
       [0, 1, 2].forEach((k) => plans.push({ id: 'p' + plans.length, userId: uid, customerId: own[(j * 3 + k) % own.length].id, date: d, time: `${pad(9 + k * 2)}:30` }));
     });
   }
-  return { version: 4, seededOn: today, users: USERS, customers, visits, orders, claims, plans, monthKey: monthKey(today) };
+  addExamples({ today, customers, visits, orders, claims });
+  return { version: 5, seededOn: today, users: USERS, customers, visits, orders, claims, plans, monthKey: monthKey(today) };
+}
+
+// A few cases on top of the history, so follow-ups, complaints and each claim check have something to show.
+function addExamples({ today, customers, visits, orders, claims }) {
+  const latest = {};
+  visits.forEach((v) => { const x = latest[v.customerId]; if (!x || v.date + v.time > x.date + x.time) latest[v.customerId] = v; });
+  const dayVisits = (c) => visits.filter((v) => v.userId === c.userId && v.date === c.date);
+  const waiting = (uid) => claims.filter((c) => c.userId === uid && c.status === 'submitted' && dayVisits(c).length).sort((a, b) => b.date.localeCompare(a.date));
+
+  // Two complaints nobody has resolved yet.
+  ['c5', 'c21'].forEach((id) => { const v = latest[id]; if (v) Object.assign(v, { purpose: 'Complaint', notes: COMPLAINT, nextStep: 'Arrange delivery date', resolvedAt: null }); });
+
+  // Follow-up dates, in days from today. Each goes to a customer last visited before that day.
+  const due = { u_jason: [-2, 0, 2], u_nurul: [-1, 3], u_weiling: [0, 4], u_kumar: [-4, -1, 1] };
+  for (const [uid, list] of Object.entries(due)) {
+    const free = customers.filter((c) => c.ownerId === uid && !QUIET[c.id] && latest[c.id]?.date < today && latest[c.id].resolvedAt !== null).map((c) => latest[c.id]).sort((a, b) => a.date.localeCompare(b.date));
+    list.forEach((k) => { const d = addDays(today, k); const at = free.findIndex((v) => v.date < d); if (at >= 0) free.splice(at, 1)[0].followUp = d; });
+  }
+
+  // Salesman 1 forgot to claim one recent day.
+  const missed = claims.filter((c) => c.userId === 'u_jason' && c.status !== 'rejected' && c.date >= addDays(today, -6) && c.date <= addDays(today, -2) && dayVisits(c).length).pop();
+  if (missed) claims.splice(claims.indexOf(missed), 1);
+
+  // Salesman 2 sent the same petrol receipt twice, and skipped one shop photo.
+  const [n1, n2] = waiting('u_nurul');
+  const petrol = (c) => c?.items.find((i) => i.type === 'petrol');
+  const before = claims.filter((c) => c.userId === 'u_nurul' && c.date <= addDays(today, -6) && petrol(c)).pop();
+  if (n1 && before) { Object.assign(petrol(before), { fp: 'sample-1' }); Object.assign(petrol(n1), { fp: 'sample-1', amount: petrol(before).amount }); }
+  if (n2) dayVisits(n2)[0].photo = null;
+
+  // Salesman 3 checked in 1.8 km away once, and typed an old order number again.
+  const w = waiting('u_weiling');
+  if (w[1]) { const v = dayVisits(w[1])[0]; v.lat = +(v.lat + 0.0162).toFixed(5); v.dist = metres(v, customers.find((c) => c.id === v.customerId)); }
+  if (w[2]) {
+    const v = dayVisits(w[2])[0];
+    const old = orders.filter((o) => o.userId === 'u_weiling' && o.date < addDays(today, -10)).pop();
+    const own = orders.find((o) => o.visitId === v.id);
+    if (own && old) own.number = old.number; else if (old) orders.push({ id: 'o' + (orders.length + 1), visitId: v.id, customerId: v.customerId, userId: 'u_weiling', date: v.date, number: old.number, amount: old.amount });
+  }
+
+  // Salesman 4's phone had location switched off once.
+  const [k1] = waiting('u_kumar');
+  if (k1) Object.assign(dayVisits(k1)[0], { lat: null, lng: null, locSource: 'none', dist: null });
 }

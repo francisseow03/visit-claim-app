@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Search, Check, X, ChevronRight, TriangleAlert, Download, Copy, Printer, CircleCheck, Banknote } from 'lucide-react';
-import { useStore, useMe, claimChecks, claimTotal, user as getUser, customer as getCustomer, salesmen, MEAL_NO_RECEIPT_LIMIT } from '../data/store.jsx';
+import { useStore, useMe, claimChecks, claimTotal, user as getUser, customer as getCustomer, salesmen, onMap, MEAL_NO_RECEIPT_LIMIT, HIGH_PER_VISIT } from '../data/store.jsx';
 import { todayIso, monthKey, lastMonths } from '../lib/dates.js';
 import { rm, rm0, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
-import { UserAvatar, Pill, PageHeader, Stat, Photo, PhotoViewer, MapView, Empty } from '../components/ui.jsx';
+import { UserAvatar, Pill, PageHeader, Stat, Photo, PhotoViewer, MapView, Empty, Proof, OffMap } from '../components/ui.jsx';
 import { StatusPill, LogLine } from './salesman.jsx';
 import { downloadBlob } from '../lib/sheet.js';
 
@@ -46,7 +46,7 @@ export function Review() {
         </>} />
       <div className="grid g2 g4d">
         <Stat k={t('Waiting')} v={rm(sum(waiting, (x) => x.chk.total))} s={t('{claims} from {people}', { claims: n(waiting.length, 'claim'), people: n(new Set(waiting.map((x) => x.c.userId)).size, 'salesman') })} />
-        <Stat k={t('Needs a look')} v={look.length} s={look.length ? t('No visits, high amount or missing receipt') : t('Nothing flagged')} sTone={look.length ? 'red' : null} />
+        <Stat k={t('Needs a look')} v={look.length} s={look.length ? t('Proof, receipts or amount to check') : t('Nothing flagged')} sTone={look.length ? 'red' : null} />
         <Stat k={t('Approved this month')} v={rm0(sum(approvedMonth, claimTotal))} s={n(approvedMonth.length, 'claim')} sTone="green" />
         <Stat k={t('Cost per visit')} v={monthVisits ? rm(sum(approvedMonth, claimTotal) / monthVisits) : '–'} s={t('{month} average', { month: L.monthOnly(month) })} />
       </div>
@@ -60,7 +60,7 @@ export function Review() {
       {!shown.length ? <Empty icon={CircleCheck}>{t('Nothing waiting here. New claims show up as salesmen submit them.')}</Empty> : (
         <>
           <div className="card desktop-only" style={{ overflow: 'hidden' }}>
-            <table className="table">
+            <table className="table review">
               <thead><tr><th style={{ width: 44 }}></th><th>{t('Salesman')}</th><th>{t('Claim date')}</th><th className="num-c">{t('Visits')}</th><th className="num-c">{t('Orders')}</th><th className="num-c">{t('Amount')}</th><th>{t('Checks')}</th><th>{t('Submitted')}</th><th></th></tr></thead>
               <tbody>
                 {shown.map(({ c, chk, u }) => (
@@ -115,7 +115,8 @@ export function ClaimDetail() {
   const by = (type) => sum(c.items.filter((i) => i.type === type), (i) => i.amount);
   const receiptItems = c.items.filter((i) => i.receipt);
   const missing = c.items.filter((i) => !i.receipt);
-  const needReceipt = missing.filter((i) => i.type !== 'meal' || i.amount > MEAL_NO_RECEIPT_LIMIT);
+  const needReceipt = chk.missing;
+  const { proof } = chk;
   const list = (items) => [...new Set(items.map((i) => t(ITEM_NAME[i.type])))].join(L.zh ? '、' : ', ');
   const decide = (d) => {
     if (d === 'rejected' && !comment.trim()) { setNeedComment(true); return; }
@@ -127,10 +128,22 @@ export function ClaimDetail() {
   const checks = [
     chk.visits.length ? [true, t('{n} logged on the same day', { n: n(chk.visits.length, 'visit') })] : [false, t('No visits logged on this day')],
     needReceipt.length ? [false, t('Receipt missing for {items}', { items: list(needReceipt) })] : [true, receiptItems.length ? t('{n} attached ({items})', { n: n(receiptItems.length, 'receipt'), items: list(receiptItems) }) : t('{n} attached', { n: n(0, 'receipt') })],
-    chk.visits.length ? (perVisit > 45 ? [false, t('{amount} per visit is high', { amount: rm(perVisit) })] : [true, t('{amount} per visit', { amount: rm(perVisit) })]) : null,
+    chk.visits.length ? (perVisit > HIGH_PER_VISIT ? [false, t('{amount} per visit is high', { amount: rm(perVisit) })] : [true, t('{amount} per visit', { amount: rm(perVisit) })]) : null,
+    ...chk.usedReceipts.map(({ item, other }) => (other.claim.id === c.id
+      ? [false, t('The same receipt photo is used twice in this claim')]
+      : [false, t('{item} receipt is the same photo as {who}, {date}', { item: t(ITEM_NAME[item.type]), who: L.userName(getUser(state, other.claim.userId)), date: L.fmtDate(other.claim.date) }), `/a/claims/${other.claim.id}`])),
+    ...chk.usedOrders.map(({ order, other }) => {
+      const oc = state.claims.find((x) => x.userId === other.userId && x.date === other.date && x.status !== 'draft');
+      return [false, t('Order {no} is also recorded by {who}, {date}', { no: order.number, who: L.userName(getUser(state, other.userId)), date: L.fmtDate(other.date) }), oc && oc.id !== c.id ? `/a/claims/${oc.id}` : null];
+    }),
+    proof.far ? [false, t('{n} far from the customer', { n: n(proof.far, 'checkin') })] : null,
+    proof.none ? [false, t('{n} without a confirmed location', { n: n(proof.none, 'checkin') })] : null,
+    chk.visits.length && !proof.far && !proof.none && !proof.nopin ? [true, t('Every check-in was at the customer')] : null,
+    proof.nopin ? ['warn', t("{n} can't be checked: the customer's exact location wasn't set", { n: n(proof.nopin, 'checkin') })] : null,
+    proof.noPhoto ? ['warn', t('{n} without a photo', { n: n(proof.noPhoto, 'checkin') })] : null,
     ...missing.filter((i) => i.type === 'meal' && i.amount <= MEAL_NO_RECEIPT_LIMIT).map((i) => ['warn', t('Meal {amount} has no receipt (under RM {n} limit)', { amount: rm0(i.amount), n: MEAL_NO_RECEIPT_LIMIT })]),
     c.km ? [true, t('About {n} km driven', { n: c.km })] : null,
-  ].filter(Boolean);
+  ].filter((x, i, all) => x && all.findIndex((y) => y && y[1] === x[1]) === i);
   const canDecide = c.status === 'submitted';
   return (
     <div className="stack" style={{ gap: 18 }}>
@@ -139,17 +152,17 @@ export function ClaimDetail() {
           : c.status === 'approved' ? <span className="row"><StatusPill s={c.status} /><button className="btn primary sm" onClick={() => decide('paid')}><Banknote size={16} /> {t('Mark paid')}</button></span> : <StatusPill s={c.status} />} />
       <div className="split">
         <div className="card" style={{ overflow: 'hidden' }}>
-          <div className="row between pad"><h2 style={{ fontSize: 18 }}>{t('Proof of visits')}</h2><Pill tone="green">{n(chk.visits.length, 'visit')} · {n(chk.orders.length, 'order')}</Pill></div>
-          {chk.visits.length > 0 && <div style={{ padding: '0 16px 12px' }}><MapView points={chk.visits.map((v, i) => ({ lat: v.lat, lng: v.lng, n: i + 1 }))} aspect={0.42} labels={false} /></div>}
+          <div className="row between pad"><h2 style={{ fontSize: 18 }}>{t('Proof of visits')}</h2><Pill tone={chk.visits.length ? 'green' : 'red'}>{n(chk.visits.length, 'visit')} · {n(chk.orders.length, 'order')}</Pill></div>
+          {chk.visits.length > 0 && <div style={{ padding: '0 16px 12px' }}><MapView points={onMap(state, chk.visits).map((v) => ({ lat: v.lat, lng: v.lng, n: chk.visits.indexOf(v) + 1 }))} aspect={0.42} labels={false} /><OffMap state={state} visits={chk.visits} /></div>}
           {chk.visits.length ? chk.visits.map((v, i) => {
             const cu = getCustomer(state, v.customerId);
             const o = chk.orders.filter((x) => x.visitId === v.id);
             return (
               <div key={v.id} className="li" style={{ borderTop: '1px solid var(--line)' }}>
                 <span className="num">{i + 1}</span>
-                <div className="main-t"><div className="t ellipsis">{cu.name}</div><div className="s ellipsis">{t(cu.area)} · {t(v.purpose)}{o.length ? ` · ${t('order {amount}', { amount: rm0(sum(o, (x) => x.amount)) })}` : ''}</div></div>
+                <div className="main-t"><div className="t ellipsis">{cu.name}</div><div className="s ellipsis">{t(cu.area)} · {t(v.purpose)}{o.length ? ` · ${t('order {amount}', { amount: rm0(sum(o, (x) => x.amount)) })}` : ''}</div><div className="s"><Proof v={v} /></div></div>
                 <span className="small muted">{L.fmtTime(v.time)}</span>
-                <Photo src={v.photo} size="sm" onClick={() => setView({ src: v.photo, kind: 'shop' })} />
+                <Photo src={v.photo} size="sm" onClick={() => setView({ src: v.photo, kind: 'shop' })} alt={t('Check-in photo')} />
               </div>
             );
           }) : <div className="pad"><div className="alert red"><TriangleAlert size={18} /><div>{t('{who} logged no customer visits on {date}.', { who, date: L.fmtDate(c.date) })}</div></div></div>}
@@ -163,9 +176,9 @@ export function ClaimDetail() {
           </div>
           <div className="card pad stack" style={{ gap: 10 }}>
             <b>{t('Automatic checks')}</b>
-            {checks.map(([ok, label], k) => (
+            {checks.map(([ok, label, to], k) => (
               <div key={k} className="row small">
-                <span className="avatar sm" style={{ width: 26, height: 26, background: ok === true ? 'var(--green-soft)' : ok === 'warn' ? 'var(--amber-soft)' : 'var(--red-soft)', color: ok === true ? 'var(--green)' : ok === 'warn' ? 'var(--amber-ink)' : 'var(--red)' }}>{ok === true ? <Check size={14} /> : <TriangleAlert size={14} />}</span>{label}
+                <span className="avatar sm" style={{ width: 26, height: 26, background: ok === true ? 'var(--green-soft)' : ok === 'warn' ? 'var(--amber-soft)' : 'var(--red-soft)', color: ok === true ? 'var(--green)' : ok === 'warn' ? 'var(--amber-ink)' : 'var(--red)' }}>{ok === true ? <Check size={14} /> : <TriangleAlert size={14} />}</span><span>{label}{to && <> <Link to={to} style={{ textDecoration: 'underline', fontWeight: 600 }}>{t('Open it')}</Link></>}</span>
               </div>
             ))}
           </div>

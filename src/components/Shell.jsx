@@ -28,14 +28,14 @@ const NAV = {
 };
 
 export default function Shell() {
-  const { state, saveFailed, toast } = useStore();
+  const { state, actions, saveFailed, toast } = useStore();
   const me = useMe();
   const L = useI18n();
   const { t } = L;
   const loc = useLocation();
   const items = NAV[me.role];
   const waiting = state.claims.filter((c) => c.status === 'submitted').length;
-  const isOn = (to) => loc.pathname === to || loc.pathname.startsWith(to + '/') || (to === '/s/claims' && loc.pathname.startsWith('/s/claim')) || (to === '/s/today' && loc.pathname.startsWith('/s/visit')) || (to === '/b/team' && /^\/b\/(customers|users|visit|orders)/.test(loc.pathname)) || (to === '/s/week' && loc.pathname === '/s/plan') || (to === '/b/today' && loc.pathname === '/b/plans') || (to === '/s/customers' && loc.pathname.startsWith('/s/orders'));
+  const isOn = (to) => loc.pathname === to || loc.pathname.startsWith(to + '/') || (to === '/s/claims' && loc.pathname.startsWith('/s/claim')) || (to === '/s/today' && loc.pathname.startsWith('/s/visit')) || (to === '/b/team' && /^\/b\/(customers|users|visit|orders)/.test(loc.pathname)) || (to === '/s/week' && loc.pathname === '/s/plan') || (to === '/b/today' && ['/b/plans', '/b/attention'].includes(loc.pathname)) || (to === '/s/customers' && loc.pathname.startsWith('/s/orders'));
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -78,7 +78,7 @@ export default function Shell() {
           );
         })}
       </nav>
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast.msg}{toast.undo && <button onClick={() => { toast.undo(); actions.closeToast(); }}>{t('Undo')}</button>}</div>}
     </div>
   );
 }

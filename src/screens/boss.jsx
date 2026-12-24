@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom';
-import { Bell, ChevronRight, TriangleAlert, Download, Phone, Pencil, Search, Copy, Plus, FileSpreadsheet, UserCog } from 'lucide-react';
+import { Bell, Calendar, Clock, ChevronRight, TriangleAlert, CircleCheck, MessageSquareWarning, Download, Phone, Pencil, Search, Copy, Plus, FileSpreadsheet, UserCog } from 'lucide-react';
 import { TeamSummary } from '../components/ai.jsx';
-import { claimChecks } from '../data/store.jsx';
-import { useStore, visitsFor, claimTotal, weekVisits, user as getUser, customer as getCustomer, salesmen, ordersForVisits } from '../data/store.jsx';
-import { todayIso, nowTime, lastMonths, monthKey, addDays } from '../lib/dates.js';
+import { useStore, visitsFor, claimTotal, weekVisits, user as getUser, customer as getCustomer, salesmen, ordersForVisits, claimChecks, unfinished, onMap, attention, QUIET_DAYS } from '../data/store.jsx';
+import { todayIso, nowTime, lastMonths, monthKey, addDays, daysBetween } from '../lib/dates.js';
 import { rm, rm0, rmK, sum } from '../lib/format.js';
 import { useI18n } from '../lib/i18n.jsx';
-import { Avatar, UserAvatar, Pill, PageHeader, Stat, MapView, Bars, Empty } from '../components/ui.jsx';
-import { StatusPill, TypePill } from './salesman.jsx';
+import { Avatar, UserAvatar, Pill, PageHeader, Stat, MapView, Bars, Empty, OffMap } from '../components/ui.jsx';
+import { StatusPill, TypePill, dueText } from './salesman.jsx';
 import { downloadBlob } from '../lib/sheet.js';
 
 const COLORS = { u_jason: '#12786a', u_nurul: '#2563eb', u_weiling: '#c2410c', u_kumar: '#7c3aed' };
@@ -16,8 +15,9 @@ const COLORS = { u_jason: '#12786a', u_nurul: '#2563eb', u_weiling: '#c2410c', u
 function weekStatus(state, u, today) {
   const wk = weekVisits(state, u.id, today).length;
   const tv = visitsFor(state, u.id, today);
-  const status = tv.length ? ['green', 'Visited today'] : ['red', 'No visits today'];
-  return { wk, tv, status };
+  const open = unfinished(state, u.id).filter((v) => v.date === today); // checked in, visit form not saved yet
+  const status = tv.length ? ['green', 'Visited today'] : open.length ? ['amber', 'Checked in'] : ['red', 'No visits today'];
+  return { wk, tv, open, status };
 }
 
 export function BToday() {
@@ -29,12 +29,12 @@ export function BToday() {
   const team = salesmen(state).map((u) => ({ u, ...weekStatus(state, u, today) }));
   const allToday = team.flatMap((x) => x.tv);
   const ordersToday = ordersForVisits(state, allToday);
-  const out = team.filter((x) => x.tv.length);
+  const out = team.filter((x) => x.tv.length || x.open.length);
   const weekTotal = sum(team, (x) => x.wk);
-  const silent = team.filter((x) => !x.tv.length);
+  const silent = team.filter((x) => !x.tv.length && !x.open.length);
   return (
     <div className="stack">
-      <PageHeader eyebrow={`${L.fmtLong(today)} · ${L.fmtTime(nowTime())}`} title={t('Team today')} actions={<button className="iconbtn" aria-label={t('Notifications')} onClick={() => nav('/b/map')}><Bell size={19} /></button>} />
+      <PageHeader eyebrow={`${L.fmtLong(today)} · ${L.fmtTime(nowTime())}`} title={t('Team today')} actions={<button className="iconbtn" aria-label={t('Notifications')} onClick={() => nav('/b/attention')}><Bell size={19} /></button>} />
       <div className="split">
         <div className="stack">
           <div className="hero">
@@ -47,15 +47,16 @@ export function BToday() {
           </div>
           <TeamSummary facts={summaryFacts(state, team, today)} />
           {silent.map((x) => <div key={x.u.id} className="alert red"><TriangleAlert size={18} /><div>{t('{who} has not checked in at any customer yet today.', { who: L.userName(x.u) })}</div></div>)}
+          <AttentionCard />
           <div>
             <div className="section-h"><h2>{t('Salesmen')}</h2><span className="row" style={{ gap: 16 }}><Link to="/b/plans">{t('See plans')}</Link><Link to="/b/map">{t('See map')}</Link></span></div>
             <div className="list">
-              {team.map(({ u, wk, tv, status }) => {
-                const lastV = tv[tv.length - 1];
+              {team.map(({ u, wk, tv, open, status }) => {
+                const lastV = [...tv, ...open].pop();
                 return (
                   <button key={u.id} className="li" onClick={() => nav(`/b/team/${u.id}`)}>
                     <UserAvatar u={u} />
-                    <div className="main-t"><div className="t">{L.userName(u)}</div><div className="s ellipsis">{tv.length ? `${n(tv.length, 'visit')} · ${t('last at {place}', { place: getCustomer(state, lastV.customerId).name })}` : t('No check-in yet today')}</div></div>
+                    <div className="main-t"><div className="t">{L.userName(u)}</div><div className="s ellipsis">{lastV ? `${tv.length ? n(tv.length, 'visit') : t('Visit not finished')} · ${t('last at {place}', { place: getCustomer(state, lastV.customerId).name })}` : t('No check-in yet today')}</div></div>
                     <div className="end"><span className="small muted">{t('{a} this week', { a: wk })}</span><Pill tone={status[0]}>{t(status[1])}</Pill></div>
                     <ChevronRight size={18} className="chev" />
                   </button>
@@ -67,8 +68,9 @@ export function BToday() {
         <div className="stack desktop-only">
           <div className="card pad">
             <h2 style={{ fontSize: 18, marginBottom: 12 }}>{t('Check-ins today')}</h2>
-            <MapView points={allToday.map((v) => ({ lat: v.lat, lng: v.lng, color: COLORS[v.userId] }))} aspect={0.75} labels={false} />
+            <MapView points={onMap(state, allToday).map((v) => ({ lat: v.lat, lng: v.lng, color: COLORS[v.userId] }))} aspect={0.75} labels={false} />
             <Legend team={team} />
+            <OffMap state={state} visits={allToday} />
           </div>
           <LatestVisits visits={allToday} />
         </div>
@@ -106,6 +108,87 @@ function LatestVisits({ visits }) {
   );
 }
 
+// ---------- Needs attention ----------
+const GROUPS = [
+  ['complaints', MessageSquareWarning, 'Open complaints', 'No open complaints.'],
+  ['followUps', Clock, 'Overdue follow-ups', 'No overdue follow-ups.'],
+  ['quiet', Calendar, 'Not visited for {n} days', 'Every customer was visited in the last {n} days.'],
+];
+const ownerOf = (state, x) => getUser(state, x.c.ownerId);
+
+// Three counts on Team today; each opens its list.
+function AttentionCard() {
+  const { state } = useStore();
+  const nav = useNavigate();
+  const L = useI18n();
+  const { t } = L;
+  const data = attention(state, todayIso());
+  const groups = GROUPS.filter(([k]) => data[k].length);
+  return (
+    <div>
+      <div className="section-h"><h2>{t('Needs attention')}</h2>{groups.length > 0 && <Link to="/b/attention">{t('See all')}</Link>}</div>
+      {groups.length ? (
+        <div className="list">{groups.map(([k, Icon, label]) => (
+          <button key={k} className="li" onClick={() => nav(`/b/attention?show=${k}`)}>
+            <Icon size={20} style={{ color: k === 'complaints' ? 'var(--red)' : 'var(--amber-ink)', flex: 'none' }} />
+            <div className="main-t"><div className="t">{t(label, { n: QUIET_DAYS })}</div><div className="s ellipsis">{[...new Set(data[k].map((x) => L.userName(ownerOf(state, x))))].join(L.zh ? '、' : ', ')}</div></div>
+            <b>{data[k].length}</b>
+            <ChevronRight size={18} className="chev" />
+          </button>
+        ))}</div>
+      ) : <div className="alert teal"><CircleCheck size={18} /><div>{t('No overdue follow-ups, open complaints or forgotten customers.')}</div></div>}
+    </div>
+  );
+}
+
+export function Attention() {
+  const { state } = useStore();
+  const nav = useNavigate();
+  const L = useI18n();
+  const { t, n } = L;
+  const [params, setParams] = useSearchParams();
+  const today = todayIso();
+  const data = attention(state, today);
+  const show = GROUPS.some(([k]) => k === params.get('show')) ? params.get('show') : 'all';
+  const total = GROUPS.reduce((a, [k]) => a + data[k].length, 0);
+  const chips = [['all', 'All', total], ...GROUPS.map(([k, , label]) => [k, label, data[k].length])];
+  const plannedOn = (c) => state.plans.filter((p) => p.customerId === c.id && p.date >= today).map((p) => p.date).sort()[0];
+  // What to say about each customer, and how late it is.
+  const line = {
+    complaints: (x) => [t(x.v.notes) || t('Complaint'), 'red', x.v.date === today ? t('New today') : t('{n} open', { n: n(daysBetween(x.v.date, today), 'day') })],
+    followUps: (x) => [t(x.v.nextStep) || t('Follow-up'), 'amber', dueText(L, x.due, today)],
+    quiet: (x) => [x.last ? t('last visit {when}', { when: L.fmtDate(x.last) }) : t('not visited yet'), 'grey', t('{n} days', { n: daysBetween(x.last || x.c.addedOn, today) })],
+  };
+  return (
+    <div className="stack">
+      <PageHeader back="/b/today" title={t('Needs attention')} sub={t('Taken from what salesmen saved in their visits')} />
+      <div className="chips">{chips.map(([k, l, c]) => <button key={k} className={'chip' + (show === k ? ' on' : '')} onClick={() => setParams(k === 'all' ? {} : { show: k }, { replace: true })}>{t(l, { n: QUIET_DAYS })} · {c}</button>)}</div>
+      {GROUPS.filter(([k]) => show === 'all' || show === k).map(([k, , label, none]) => (
+        <div key={k}>
+          <div className="section-h"><h2>{t(label, { n: QUIET_DAYS })}</h2><span className="small muted">{data[k].length}</span></div>
+          {data[k].length ? (
+            <div className="list">{data[k].map((x) => {
+              const [text, tone, late] = line[k](x);
+              const next = plannedOn(x.c);
+              return (
+                <button key={x.v?.id || x.c.id} className="li" onClick={() => nav(x.v ? `/b/visit/${x.v.id}` : `/b/customers/${x.c.id}`)}>
+                  <Avatar name={x.c.name} />
+                  <div className="main-t">
+                    <div className="row between"><span className="t ellipsis">{x.c.name}</span><Pill tone={tone}>{late}</Pill></div>
+                    <div className="s">{L.userName(ownerOf(state, x))} · {text}</div>
+                    {next && <div className="s" style={{ color: 'var(--teal-dark)' }}>{next === today ? t('Planned for today') : t('Planned for {date}', { date: L.fmtDate(next) })}</div>}
+                  </div>
+                  <ChevronRight size={18} className="chev" />
+                </button>
+              );
+            })}</div>
+          ) : <Empty icon={CircleCheck}>{t(none, { n: QUIET_DAYS })}</Empty>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function BMap() {
   const { state } = useStore();
   const L = useI18n();
@@ -118,8 +201,9 @@ export function BMap() {
       <PageHeader title={t('Today map')} sub={`${n(all.length, 'checkin')} · ${t('location is saved only at check-in')}`} />
       <div className="split">
         <div className="card pad">
-          <MapView points={all.map((v) => ({ lat: v.lat, lng: v.lng, color: COLORS[v.userId] }))} aspect={0.9} labels={false} />
+          <MapView points={onMap(state, all).map((v) => ({ lat: v.lat, lng: v.lng, color: COLORS[v.userId] }))} aspect={0.9} labels={false} />
           <Legend team={team} />
+          <OffMap state={state} visits={all} />
         </div>
         <LatestVisits visits={all} />
       </div>
