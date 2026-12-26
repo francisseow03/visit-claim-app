@@ -5,6 +5,7 @@ import { initials } from '../lib/format.js';
 import { AREA_LIST, areaCenter } from '../data/seed.js';
 import { proofOf, onMap } from '../data/derived.js';
 import { useI18n } from '../lib/i18n.jsx';
+import { practice } from '../lib/practice.js';
 
 export const Avatar = ({ name, text, sm }) => <div className={'avatar' + (sm ? ' sm' : '')}>{text || initials(name)}</div>;
 // Avatar for an app user, shown by position.
@@ -90,7 +91,7 @@ export function PhotoButton({ onPhoto, children, className = 'btn', capture = tr
   const ref = useRef(null);
   return (
     <>
-      <button type="button" className={className} onClick={() => ref.current?.click()}>{children}</button>
+      <button type="button" className={className} onClick={() => (practice.on ? onPhoto('sample', detail ? 'sample' : null) : ref.current?.click())}>{children}</button>
       <input ref={ref} type="file" accept="image/*" {...(capture ? { capture: 'environment' } : {})} hidden
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { try { onPhoto(await shrink(f), detail ? await shrink(f, 1500, 0.7) : null); } catch { onPhoto(null); } } }} />
     </>
@@ -188,6 +189,7 @@ export function Bars({ data, max, height = 140, fmt = (v) => v, showVal = true }
 export function useGeo() {
   const [state, setState] = useState({ status: 'idle' });
   const locate = () => new Promise((resolve) => {
+    if (practice.on) { setState({ status: 'ok', ...practice.geo }); return resolve(practice.geo); }
     if (!('geolocation' in navigator)) { setState({ status: 'none' }); return resolve(null); }
     setState({ status: 'finding' });
     try {

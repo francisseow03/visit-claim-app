@@ -3,6 +3,7 @@ import { Sparkles, Check, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../lib/i18n.jsx';
 import { rm } from '../lib/format.js';
 import { useStore, receiptIssues } from '../data/store.jsx';
+import { practice } from '../lib/practice.js';
 import { useAI, useTask, AiError } from './ai.jsx';
 
 export const ITEM_NAME = { petrol: 'Petrol', toll: 'Toll', meal: 'Meal' };
@@ -59,12 +60,12 @@ export function ReadReceipts({ claim }) {
   const mode = useAI();
   const { busy, err, run } = useTask();
   const [left, setLeft] = useState(0);
-  const unread = claim.items.filter((i) => i.receipt && i.receipt !== 'sample' && !i.read);
+  const unread = claim.items.filter((i) => i.receipt && (practice.on || i.receipt !== 'sample') && !i.read);
   if (!mode || (!unread.length && !busy)) return null;
   const go = async () => {
     for (const [k, i] of unread.entries()) {
       setLeft(unread.length - k);
-      const v = await run('readReceipt', {}, i.receipt);
+      const v = await run('readReceipt', practice.on ? { item: i, date: claim.date } : {}, i.receipt);
       if (!v) break;
       actions.updateItem(claim.id, i.id, { read: v });
     }

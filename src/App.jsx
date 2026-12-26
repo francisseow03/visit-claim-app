@@ -1,6 +1,8 @@
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { StoreProvider, useMe } from './data/store.jsx';
 import Shell from './components/Shell.jsx';
+import { TourProvider } from './tour/Tour.jsx';
+import { Learn } from './tour/Learn.jsx';
 import { Login, Settings, HOME } from './screens/shared.jsx';
 import { STodayPage, SCustomers, CustomerPage, CheckIn, VisitForm, NewOrder, ClaimEditor, MyClaims, Week } from './screens/salesman.jsx';
 import { Review, ClaimDetail, AllClaims, ExportPage } from './screens/accountant.jsx';
@@ -19,12 +21,17 @@ function Home() {
   return <Navigate to={me ? HOME[me.role] : '/login'} replace />;
 }
 
+// The tutorial opens for anyone, with the menu only when logged in.
+const Open = () => (useMe() ? <Shell /> : <main className="main open"><Outlet /></main>);
+
 export default function App() {
   return (
     <StoreProvider>
       <HashRouter>
+       <TourProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route element={<Open />}><Route path="/learn/:role?" element={<Learn />} /></Route>
           <Route element={<Guard><Shell /></Guard>}>
             <Route path="/settings" element={<Settings />} />
             <Route path="/s/today" element={<Guard role="salesman"><STodayPage /></Guard>} />
@@ -60,11 +67,12 @@ export default function App() {
             <Route path="/b/visit/:id" element={<Guard role="boss"><VisitForm /></Guard>} />
             <Route path="/b/orders/:id" element={<Guard role="boss"><OrderDetail boss /></Guard>} />
             <Route path="/b/users" element={<Guard role="boss"><TeamAdmin /></Guard>} />
-            <Route path="/b/users/new" element={<Guard role="boss"><UserForm /></Guard>} />
+            <Route path="/b/users/new" element={<Guard role="boss"><UserForm key="new" /></Guard>} />
             <Route path="/b/users/:id" element={<Guard role="boss"><UserForm /></Guard>} />
           </Route>
           <Route path="*" element={<Home />} />
         </Routes>
+       </TourProvider>
       </HashRouter>
     </StoreProvider>
   );

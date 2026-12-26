@@ -10,6 +10,7 @@ const COUNT = {
   visit: ['visit', 'visits', '次拜访'], customer: ['customer', 'customers', '位客户'], order: ['order', 'orders', '笔订单'],
   claim: ['claim', 'claims', '笔报销'], receipt: ['receipt', 'receipts', '张收据'], day: ['day', 'days', '天'],
   stop: ['stop', 'stops', '个地点'], salesman: ['salesman', 'salesmen', '位业务员'], checkin: ['check-in', 'check-ins', '次打卡'],
+  step: ['step', 'steps', '个步骤'],
   row: ['row', 'rows', '行'], potential: ['potential', 'potential', '位潜在客户'],
 };
 

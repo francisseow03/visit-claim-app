@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Sparkles, Mic, Square, Check, X, ChevronRight, Languages, Send } from 'lucide-react';
 import { aiAvailable, aiNow, claudeUse, runAi } from '../lib/ai.js';
 import { useI18n } from '../lib/i18n.jsx';
+import { practice } from '../lib/practice.js';
 import { todayIso } from '../lib/dates.js';
 import { useStore, customer as getCustomer } from '../data/store.jsx';
 import { weekFacts, teamFacts, voiceNotes, customerFacts, customerStamp } from '../data/ai-facts.js';
@@ -12,7 +13,7 @@ import { Pill } from './ui.jsx';
 export function useAI() {
   const [mode, setMode] = useState(aiNow);
   useEffect(() => { let on = true; aiAvailable().then((m) => on && setMode(m)); return () => { on = false; }; }, []);
-  return mode;
+  return practice.on ? (practice.ai ? 'practice' : null) : mode;
 }
 
 const ERRORS = {
@@ -114,7 +115,7 @@ export function VisitBrief({ customer }) {
   const { busy, err, run } = useTask();
   const [, redraw] = useState(0);
   const today = todayIso();
-  const key = `${L.lang}:${customerStamp(state, customer, today)}`;
+  const key = `${practice.on ? 'practice:' : ''}${L.lang}:${customerStamp(state, customer, today)}`;
   const brief = briefs.get(key);
   if (!mode || (!brief && !state.visits.some((v) => v.customerId === customer.id && v.saved !== false))) return null;
   const go = async () => { const v = await run('visitBrief', { facts: customerFacts(state, customer, today), lang: L.lang }); if (v) { briefs.set(key, v); redraw((x) => x + 1); } };

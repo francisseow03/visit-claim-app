@@ -30,6 +30,14 @@ The whole app is in English and Chinese (中文); switch on the login screen or 
 - **Guided tour:** the first time each role opens the app, a start screen lets people pick the language and which tour to take (a role's full tour or one chapter, such as Claims). The tour then lights up the real buttons one at a time and explains them. People tap the lit-up tab to move on, can skip it, and can come back to the start screen from Settings → Show me around. The steps are in `src/lib/tour-steps.js`, and each lit-up element has a `data-tour` name.
 - **Import customers:** upload an Excel (.xlsx) or CSV list, match the columns (English or Chinese names), choose Existing or Potential for rows without a type, skip or update customers already in the list, and check every row before importing. Templates download as Excel or CSV. Excel files are read in the browser with no library.
 
+## Tutorial
+
+Open **Tutorial** in Settings or on the login screen (`#/learn`). Each role gets a short film and hands-on lessons that point at the real buttons, 26 lessons and 135 steps in all. Lessons run on a practice copy, so real visits and claims never change, and the AI lessons use sample answers.
+
+The lessons are written in English and Chinese. The voice and the films are in English; in Chinese the films start with Chinese subtitles.
+
+The words are in `src/tour/lessons.js`. Each step has a voice file, `public/tutor/en/<lesson>-<step>.mp3` (made with ElevenLabs). After changing the words, record that file again and raise `VOICE` in `src/tour/Tour.jsx`. For the films in `public/films`, raise `FILMS` in `src/tour/Learn.jsx`.
+
 ## AI
 
 - **Salesman:** tidies rough or spoken notes into a visit report, writes a short brief before a visit, and reads a receipt photo to fill in the amount and type.

@@ -1,9 +1,11 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { House, Users, Target, ReceiptText, User, Map, BarChart3, FileText, Download, SlidersHorizontal, ClipboardCheck, MapPin } from 'lucide-react';
+import { House, Users, Target, ReceiptText, User, Map, BarChart3, FileText, Download, SlidersHorizontal, ClipboardCheck, MapPin, GraduationCap } from 'lucide-react';
 import { useStore, useMe } from '../data/store.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { UserAvatar } from './ui.jsx';
 import Tour from './Tour.jsx';
+import { LearnCard } from '../tour/Learn.jsx';
+import { useTour } from '../tour/Tour.jsx';
 
 const NAV = {
   salesman: [
@@ -30,13 +32,14 @@ const NAV = {
 
 export default function Shell() {
   const { state, actions, saveFailed, toast } = useStore();
+  const { at: lesson } = useTour();
   const me = useMe();
   const L = useI18n();
   const { t } = L;
   const loc = useLocation();
   const items = NAV[me.role];
   const waiting = state.claims.filter((c) => c.status === 'submitted').length;
-  const isOn = (to) => loc.pathname === to || loc.pathname.startsWith(to + '/') || (to === '/s/claims' && loc.pathname.startsWith('/s/claim')) || (to === '/s/today' && loc.pathname.startsWith('/s/visit')) || (to === '/b/team' && /^\/b\/(customers|users|visit|orders)/.test(loc.pathname)) || (to === '/s/week' && loc.pathname === '/s/plan') || (to === '/b/today' && ['/b/plans', '/b/attention'].includes(loc.pathname)) || (to === '/s/customers' && loc.pathname.startsWith('/s/orders'));
+  const isOn = (to) => loc.pathname === to || loc.pathname.startsWith(to + '/') || (to === '/s/claims' && loc.pathname.startsWith('/s/claim')) || (to === '/s/today' && loc.pathname.startsWith('/s/visit')) || (to === '/b/team' && /^\/b\/(customers|users|visit|orders)/.test(loc.pathname)) || (to === '/s/week' && loc.pathname === '/s/plan') || (to === '/b/today' && ['/b/plans', '/b/attention'].includes(loc.pathname)) || (to === '/s/customers' && loc.pathname.startsWith('/s/orders')) || (to === '/settings' && loc.pathname.startsWith('/learn') && innerWidth < 960);
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -55,6 +58,7 @@ export default function Shell() {
             );
           })}
         </nav>
+        <NavLink to="/learn" className={() => 'side-link learn-link' + (loc.pathname.startsWith('/learn') ? ' on' : '')}><GraduationCap size={19} /> {t('Tutorial')}</NavLink>
         <div className="side-foot">
           <UserAvatar u={me} sm />
           <div><b className="small">{L.userName(me)}</b><small>{t(me.team)}</small></div>
@@ -62,6 +66,7 @@ export default function Shell() {
       </aside>
       <main className="main">
         {saveFailed && <div className="alert amber small" style={{ marginBottom: 12 }}>{t("This browser isn't keeping changes, so they'll be lost when the page reloads.")}</div>}
+        {loc.pathname === items[0].to && <LearnCard />}
         <Outlet />
       </main>
       <nav className="tabbar">
@@ -79,7 +84,7 @@ export default function Shell() {
           );
         })}
       </nav>
-      <Tour />
+      <Tour hold={!!lesson || loc.pathname.startsWith('/learn')} />
       {toast && <div className="toast" role="status">{toast.msg}{toast.undo && <button onClick={() => { toast.undo(); actions.closeToast(); }}>{t('Undo')}</button>}</div>}
     </div>
   );

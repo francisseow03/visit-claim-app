@@ -2,6 +2,8 @@
 // secret (server/worker.js), so nobody who opens the app needs a key. Inside claude.ai the page asks Claude directly.
 // Without either, or before the key is set, the AI buttons stay hidden.
 import { TASKS, SYSTEM } from './ai-tasks.js';
+import { practice } from './practice.js';
+import { practiceAnswer } from '../tour/answers.js';
 
 const caps = {};
 export function claudeUse(name) {
@@ -39,6 +41,7 @@ const blobToBase64 = (b) => new Promise((res, rej) => { const r = new FileReader
 
 // image is a photo as a data URL.
 export async function runAi(name, input, image) {
+  if (practice.on) return practiceAnswer(name, input);
   const task = TASKS[name];
   const blob = image ? await (await fetch(image)).blob() : null;
   const s = await claudeUse('sample');

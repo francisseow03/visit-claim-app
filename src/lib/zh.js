@@ -423,4 +423,17 @@ export const ZH = {
   'Tap Map.': '按“地图”。', 'Every check-in today, coloured by salesman. Location is saved only at check-in.': '今天的每次打卡，按业务员分颜色。位置只在打卡时保存。',
   'Tap Team.': '按“团队”。', 'Team and customers': '团队和客户', 'Switch between salesmen and customers. Manage team adds people or changes their logins.': '在业务员和客户之间切换。按“管理团队”可以加人或改登录。',
   'Tap Reports.': '按“报表”。', 'Claims, sales and cost per visit for the last 6 months. Copy or download it as CSV at the top.': '过去 6 个月的报销、销售和每次拜访成本。可以在上方复制或下载 CSV。',
+
+  // Tutorial
+  'English voice, Chinese subtitles': '英文配音，中文字幕', Tutorial: '教程', 'A short film and hands-on lessons': '短片和动手练习', 'New here? Learn the app': '第一次用？来学一学',
+  'Watch the short film, then try each function yourself.': '先看短片，再亲手试一试每个功能。', 'For the {role}': '{role}篇', 'What you can do in this app': '你能用它做什么',
+  'For everyone': '所有人', 'How the three roles work together': '三个角色如何配合', 'Try it yourself': '动手试一试', '{a} of {b} done': '完成 {a}/{b}',
+  'Start the first lesson': '开始第一课', 'Start again': '再学一遍', 'Carry on': '继续学习', 'AI buttons show once AI is switched on': '开启 AI 后才会显示按钮',
+  'Read each step aloud': '朗读每一步', 'Lessons use a practice copy. Tap anything you like: your own visits and claims stay as they are.': '练习用的是副本，放心点。你自己的拜访和报销不会改变。',
+  'Lesson finished': '这一课完成了', 'That was practice. Your own visits and claims have not changed.': '刚才只是练习，你自己的拜访和报销没有改变。', 'All lessons': '全部课程',
+  'Turn voice off': '关闭语音', 'Turn voice on': '打开语音', 'Leave lesson': '离开课程', 'Practice only': '仅供练习', 'Do it for me': '帮我点', 'Use an example': '用示例填写', Finish: '完成', Continue: '继续',
+  'Your day at a glance': '一眼看懂今天', 'Check in and write up a visit': '打卡并记录拜访', 'Record an order': '记录订单', 'Claim petrol, toll and meals': '报销油费、过路费和餐费',
+  'Fix a claim that came back': '修改被退回的报销', 'Find and add customers': '查找和添加客户', 'Import a customer list': '导入客户名单', 'See your week': '查看本周', 'Let AI help you': '让 AI 帮你',
+  'See what is waiting': '查看待审核', 'Check a claim': '检查一笔报销', 'Approve or send back': '批准或退回', 'Mark claims as paid': '标记已付款', 'Export at month end': '月底导出', 'Let AI read the receipts': '让 AI 读收据',
+  'Your team today': '团队今天的情况', 'What needs attention': '需要关注的事', 'See plans and the map': '查看计划和地图', 'Look into a salesman or customer': '查看业务员或客户', 'Manage logins': '管理账号', 'Read the 6-month report': '看懂半年报表', 'Ask AI about your team': '向 AI 提问',
 };

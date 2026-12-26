@@ -26,7 +26,8 @@ function findTarget(name) {
 
 const PAD = 6;
 
-export default function Tour() {
+// hold: stay closed while someone is in the tutorial or one of its lessons.
+export default function Tour({ hold }) {
   const me = useMe();
   const role = me?.role;
   const { state, actions } = useStore();
@@ -51,12 +52,12 @@ export default function Tour() {
   // A new role: start the tour picked for it, or show the start screen the first time this role logs in.
   useEffect(() => {
     setI(null); setPicking(false);
-    if (!role) return undefined;
+    if (!role || hold) return undefined;
     if (pending.current?.role === role) { const { which } = pending.current; pending.current = null; begin(role, which); return undefined; }
     if (wasSeen(role)) return undefined;
     const tm = setTimeout(() => { setPickRole(role); setPicking(true); }, 500);
     return () => clearTimeout(tm);
-  }, [role, begin]);
+  }, [role, begin, hold]);
 
   useEffect(() => {
     window.addEventListener('visit-claim-tour', openPicker);

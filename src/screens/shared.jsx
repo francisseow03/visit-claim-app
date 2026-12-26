@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { MapPin, Phone, Eye, EyeOff, Globe, LogOut, RotateCcw, Smartphone, ChevronRight, Info, Sparkles, Compass } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { MapPin, Phone, Eye, EyeOff, Globe, LogOut, RotateCcw, Smartphone, GraduationCap, ChevronRight, Info, Sparkles, Compass } from 'lucide-react';
 import { useStore, useMe } from '../data/store.jsx';
 import { useI18n, LANGS } from '../lib/i18n.jsx';
 import { UserAvatar, PageHeader, Sheet } from '../components/ui.jsx';
@@ -75,6 +75,7 @@ export function Login() {
               <ChevronRight size={18} className="chev" />
             </button>
           ))}
+          <Link to="/learn" className="demo-acc"><span className="avatar"><GraduationCap size={20} /></span><div style={{ flex: 1 }}><b>{t('Tutorial')}</b><div className="small muted">{t('A short film and hands-on lessons')}</div></div><ChevronRight size={18} className="chev" /></Link>
           <p className="tiny muted">{t('Demo password for every account: demo1234. All companies and numbers are sample data.')}</p>
         </div>
       </div>
@@ -116,6 +117,7 @@ export function Settings() {
       </div>
       <div className="list">
         <button className="li" data-tour="tour" onClick={startTour}><Compass size={20} className="muted" /><div className="main-t"><div className="t">{t('Show me around')}</div><div className="s">{t('A short tour of what each button does')}</div></div><ChevronRight size={18} className="chev" /></button>
+        <button className="li" onClick={() => nav('/learn')}><GraduationCap size={20} className="muted" /><div className="main-t"><div className="t">{t('Tutorial')}</div><div className="s">{t('A short film and hands-on lessons')}</div></div><ChevronRight size={18} className="chev" /></button>
         <button className="li" onClick={() => setHelp(true)}><Smartphone size={20} className="muted" /><div className="main-t"><div className="t">{t('Add to home screen')}</div><div className="s">{t('Open it like an app on your phone')}</div></div><ChevronRight size={18} className="chev" /></button>
         <button className="li" onClick={() => setConfirmReset(true)}><RotateCcw size={20} className="muted" /><div className="main-t"><div className="t">{t('Reset sample data')}</div><div className="s">{t("Undo everything you've tried today")}</div></div><ChevronRight size={18} className="chev" /></button>
         <button className="li" onClick={() => { actions.logout(); nav('/login', { replace: true }); }}><LogOut size={20} style={{ color: 'var(--red)' }} /><div className="main-t"><div className="t" style={{ color: 'var(--red)' }}>{t('Log out')}</div></div></button>

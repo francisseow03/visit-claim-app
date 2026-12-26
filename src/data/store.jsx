@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { makeSeed } from './seed.js';
 import { distanceTo } from './derived.js';
 import { todayIso, nowTime } from '../lib/dates.js';
 import { uid } from '../lib/format.js';
+import { practice } from '../lib/practice.js';
 
 const KEY = 'visit-claim-demo-v4';
 const Ctx = createContext(null);
@@ -30,7 +31,10 @@ export function StoreProvider({ children }) {
   const [saveFailed, setSaveFailed] = useState(false);
   const [toast, setToast] = useState(null);
 
-  useEffect(() => { setSaveFailed(!save(state)); }, [state]);
+  const state0 = useRef(state); state0.current = state;
+  const real = useRef(null); // the person's own data while a lesson runs on a practice copy
+
+  useEffect(() => { if (!state.practice) setSaveFailed(!save(state)); }, [state]);
   useEffect(() => { try { document.documentElement.lang = state.lang === 'zh' ? 'zh-Hans' : 'en'; } catch { /* no document */ } }, [state.lang]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.undo ? 6000 : 2600); return () => clearTimeout(t); }, [toast]);
 
@@ -41,6 +45,15 @@ export function StoreProvider({ children }) {
     logout: () => update(() => ({ session: null })),
     setLang: (lang) => update(() => ({ lang })),
     reset: () => setState((s) => fresh(s)),
+    // A lesson works on fresh sample data that is never saved. Ending it brings back what was there before.
+    startPractice: (userId, { ai, prep }) => {
+      const f = fresh(state0.current);
+      // The stand-in location is just outside the shop the check-in lesson goes to.
+      const c = f.customers.find((x) => x.id === 'c2');
+      Object.assign(practice, { on: true, ai: !!ai, geo: { lat: +(c.lat + 0.0003).toFixed(5), lng: c.lng, acc: 12 } });
+      setState((s) => { if (!s.practice) real.current = s; return { ...(prep ? prep(f) : f), session: { userId }, practice: true }; });
+    },
+    endPractice: () => { Object.assign(practice, { on: false, ai: false, geo: null }); setState((s) => (s.practice ? { ...real.current, lang: s.lang } : s)); },
     // undo is optional: it adds an Undo button to the message.
     toast: (msg, undo) => setToast({ msg, undo }),
     closeToast: () => setToast(null),
