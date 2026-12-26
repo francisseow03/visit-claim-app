@@ -393,6 +393,9 @@ export const ZH = {
   "New today": "今天新增",
   "{n} days": "{n} 天",
   // Guided tour
+  'Choose a tour': '选择导览', 'Pick a language and what you want to learn. You can come back here from Me → Show me around.': '先选语言和想学的部分。以后可以从“我的 → 使用导览”回到这里。',
+  'Tour for': '身份', 'This switches to the demo {role} account.': '会切换到示范的{role}账号。', 'Full tour': '完整导览', '{n} steps': '{n} 步', 'Not now': '以后再说',
+  'Today page': '今天页面', 'Plan your week': '安排本周', 'Review claims': '审核报销',
   'Skip tour': '跳过导览', 'Tap the glowing button to go on.': '按发亮的按钮继续。',
   'Show me around': '使用导览', 'A short tour of what each button does': '简短介绍每个按钮的用途',
   'Welcome to Visit & Claim': '欢迎使用拜访报销', 'This quick tour shows where everything is. It takes about a minute.': '这个简短导览会带您认识每个地方，大约一分钟。',

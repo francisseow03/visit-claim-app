@@ -312,3 +312,8 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; resize: ver
 .tour-card p.tour-hint { margin-top: 10px; color: var(--amber-ink); font-weight: 600; font-size: 14px; }
 .tour-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .tour-btns:empty { display: none; }
+.tour-card.tour-pick { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 10px; }
+.tour-pick-h { display: flex; align-items: center; gap: 10px; }
+.tour-pick-h h3 { margin: 0; }
+.tour-pick .segment button { min-height: 40px; }
+.tour-pick .btn-row, .tour-pick .tour-btns { margin-top: 4px; }

@@ -1,16 +1,18 @@
 // Guided tour: lights up one real button or card at a time and explains it.
-// It starts the first time each role opens the app, and again from Settings → Show me around.
+// A start screen comes first, where people pick the language and which tour or chapter to go through.
+// It opens the first time each role logs in, and again from Settings → Show me around.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useMe } from '../data/store.jsx';
-import { useI18n } from '../lib/i18n.jsx';
-import { TOURS } from '../lib/tour-steps.js';
+import { ChevronRight, Compass } from 'lucide-react';
+import { useStore, useMe } from '../data/store.jsx';
+import { useI18n, LANGS } from '../lib/i18n.jsx';
+import { TOURS, ROLES, DEMO_USER, tourSteps } from '../lib/tour-steps.js';
 
 const seenKey = (role) => `visit-claim-tour-seen-${role}`;
 const wasSeen = (role) => { try { return localStorage.getItem(seenKey(role)) === '1'; } catch { return true; } };
 const markSeen = (role) => { try { localStorage.setItem(seenKey(role), '1'); } catch { /* storage blocked */ } };
 
-// Ask the tour to start again (used by Settings).
+// Open the start screen (used by Settings).
 export function startTour() { window.dispatchEvent(new Event('visit-claim-tour')); }
 
 // The first element with this data-tour name that is showing (phone and computer layouts can both have one).
@@ -27,10 +29,15 @@ const PAD = 6;
 export default function Tour() {
   const me = useMe();
   const role = me?.role;
-  const steps = (role && TOURS[role]) || [];
+  const { state, actions } = useStore();
   const nav = useNavigate();
   const loc = useLocation();
-  const { t, zh } = useI18n();
+  const L = useI18n();
+  const { t, zh } = L;
+  const [picking, setPicking] = useState(false);
+  const [pickRole, setPickRole] = useState(role);
+  const [steps, setSteps] = useState([]);
+  const pending = useRef(null);
   const [i, setI] = useState(null);
   const [el, setEl] = useState(null);
   const [rect, setRect] = useState(null);
@@ -38,21 +45,34 @@ export default function Tour() {
   const dir = useRef(1);
   const step = i === null ? null : steps[i];
 
-  // First time for this role: start once the page has drawn.
+  const begin = useCallback((r, which) => { dir.current = 1; setPicking(false); setSteps(tourSteps(r, which)); setI(0); }, []);
+  const openPicker = useCallback(() => { setI(null); setPickRole(role); setPicking(true); }, [role]);
+
+  // A new role: start the tour picked for it, or show the start screen the first time this role logs in.
   useEffect(() => {
-    setI(null);
-    if (!role || wasSeen(role)) return undefined;
-    const tm = setTimeout(() => { dir.current = 1; setI(0); }, 500);
+    setI(null); setPicking(false);
+    if (!role) return undefined;
+    if (pending.current?.role === role) { const { which } = pending.current; pending.current = null; begin(role, which); return undefined; }
+    if (wasSeen(role)) return undefined;
+    const tm = setTimeout(() => { setPickRole(role); setPicking(true); }, 500);
     return () => clearTimeout(tm);
-  }, [role]);
+  }, [role, begin]);
 
   useEffect(() => {
-    const go = () => { dir.current = 1; setI(0); };
-    window.addEventListener('visit-claim-tour', go);
-    return () => window.removeEventListener('visit-claim-tour', go);
-  }, []);
+    window.addEventListener('visit-claim-tour', openPicker);
+    return () => window.removeEventListener('visit-claim-tour', openPicker);
+  }, [openPicker]);
 
-  const close = useCallback(() => { if (role) markSeen(role); setI(null); setEl(null); setRect(null); }, [role]);
+  // Picking another role's tour switches to that role's demo account first.
+  const choose = (which) => {
+    if (pickRole === role) { begin(role, which); return; }
+    if (role) markSeen(role);
+    pending.current = { role: pickRole, which };
+    setPicking(false);
+    actions.login(DEMO_USER[pickRole]);
+  };
+
+  const close = useCallback(() => { if (role) markSeen(role); setPicking(false); setI(null); setEl(null); setRect(null); }, [role]);
   const next = useCallback(() => { dir.current = 1; if (i === null) return; if (i + 1 >= steps.length) close(); else setI(i + 1); }, [i, steps.length, close]);
   const back = useCallback(() => { dir.current = -1; setI((x) => (x ? x - 1 : x)); }, []);
 
@@ -107,11 +127,46 @@ export default function Tour() {
   }, [el, step, next]);
 
   useEffect(() => {
-    if (!step) return undefined;
+    if (!step && !picking) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, close]);
+  }, [step, picking, close]);
+
+  if (picking) {
+    const chapters = TOURS[pickRole] || [];
+    const total = tourSteps(pickRole, 'full').length;
+    const row = (key, title, sub, which) => (
+      <button key={key} className="li" onClick={() => choose(which)}>
+        <div className="main-t"><div className="t">{title}</div><div className="s">{sub}</div></div>
+        <ChevronRight size={18} className="chev" />
+      </button>
+    );
+    return (
+      <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+        <div className="tour-block" style={{ inset: 0 }} />
+        <div className="tour-dim" />
+        <div className="tour-card tour-pick">
+          <div className="tour-pick-h"><div className="brand-mark"><Compass size={18} /></div><h3 id="tour-title">{t('Choose a tour')}</h3></div>
+          <p className="small muted">{t('Pick a language and what you want to learn. You can come back here from Me → Show me around.')}</p>
+          <b className="small">{t('Language')}</b>
+          <div className="segment" role="group" aria-label="Language">
+            {LANGS.map(([k, l]) => <button key={k} className={state.lang === k ? 'on' : ''} onClick={() => actions.setLang(k)}>{l}</button>)}
+          </div>
+          <b className="small">{t('Tour for')}</b>
+          <div className="segment" role="group" aria-label={t('Tour for')}>
+            {ROLES.map((r) => <button key={r} className={pickRole === r ? 'on' : ''} onClick={() => setPickRole(r)}>{L.role(r)}</button>)}
+          </div>
+          {pickRole !== role && <p className="tiny muted">{t('This switches to the demo {role} account.', { role: L.role(pickRole) })}</p>}
+          <div className="list">
+            {row('full', t('Full tour'), t('{n} steps', { n: total }), 'full')}
+            {chapters.map((c) => row(c.id, t(c.title), t('{n} steps', { n: c.steps.length }), c.id))}
+          </div>
+          <div className="tour-btns"><button className="btn sm" onClick={close}>{t('Not now')}</button></div>
+        </div>
+      </div>
+    );
+  }
 
   if (!step) return null;
   const vw = window.innerWidth, vh = window.innerHeight;
