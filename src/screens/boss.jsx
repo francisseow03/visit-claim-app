@@ -37,7 +37,7 @@ export function BToday() {
       <PageHeader eyebrow={`${L.fmtLong(today)} · ${L.fmtTime(nowTime())}`} title={t('Team today')} actions={<button className="iconbtn" aria-label={t('Notifications')} onClick={() => nav('/b/attention')}><Bell size={19} /></button>} />
       <div className="split">
         <div className="stack">
-          <div className="hero">
+          <div className="hero" data-tour="b-hero">
             <div className="grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
               <div><div className="label">{t('Visits today')}</div><div className="big" style={{ margin: '2px 0 0' }}>{allToday.length}</div></div>
               <div><div className="label">{t('Orders today')}</div><div className="big" style={{ margin: '2px 0 0' }}>{ordersToday.length}</div></div>
@@ -48,7 +48,7 @@ export function BToday() {
           <AskTeam key={L.lang} />
           {silent.map((x) => <div key={x.u.id} className="alert red"><TriangleAlert size={18} /><div>{t('{who} has not checked in at any customer yet today.', { who: L.userName(x.u) })}</div></div>)}
           <AttentionCard />
-          <div>
+          <div data-tour="b-salesmen">
             <div className="section-h"><h2>{t('Salesmen')}</h2><span className="row" style={{ gap: 16 }}><Link to="/b/plans">{t('See plans')}</Link><Link to="/b/map">{t('See map')}</Link></span></div>
             <div className="list">
               {team.map(({ u, wk, tv, open, status }) => {
@@ -125,7 +125,7 @@ function AttentionCard() {
   const data = attention(state, todayIso());
   const groups = GROUPS.filter(([k]) => data[k].length);
   return (
-    <div>
+    <div data-tour="b-attention">
       <div className="section-h"><h2>{t('Needs attention')}</h2>{groups.length > 0 && <Link to="/b/attention">{t('See all')}</Link>}</div>
       {groups.length ? (
         <div className="list">{groups.map(([k, Icon, label]) => (
@@ -200,7 +200,7 @@ export function BMap() {
     <div className="stack">
       <PageHeader title={t('Today map')} sub={`${n(all.length, 'checkin')} · ${t('location is saved only at check-in')}`} />
       <div className="split">
-        <div className="card pad">
+        <div className="card pad" data-tour="b-map">
           <MapView points={onMap(state, all).map((v) => ({ lat: v.lat, lng: v.lng, color: COLORS[v.userId] }))} aspect={0.9} labels={false} />
           <Legend team={team} />
           <OffMap state={state} visits={all} />
@@ -236,7 +236,7 @@ export function Team() {
       <PageHeader title={t('Team')} sub={`${n(team.length, 'salesman')} · ${n(state.customers.length, 'customer')}`} actions={tab === 'team'
         ? <button className="btn sm" onClick={() => nav('/b/users')}><UserCog size={16} /> {t('Manage team')}</button>
         : <><button className="btn sm" onClick={() => nav('/b/customers/import')}><FileSpreadsheet size={16} /> {t('Import')}</button><button className="btn primary sm" onClick={() => nav('/b/customers/new')}><Plus size={16} /> {t('Add')}</button></>} />
-      <div className="segment" style={{ maxWidth: 420 }}><button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>{t('Salesmen')}</button><button className={tab === 'cust' ? 'on' : ''} onClick={() => setTab('cust')}>{t('Customers')}</button></div>
+      <div className="segment" data-tour="b-teamtabs" style={{ maxWidth: 420 }}><button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>{t('Salesmen')}</button><button className={tab === 'cust' ? 'on' : ''} onClick={() => setTab('cust')}>{t('Customers')}</button></div>
       {tab === 'team' ? (
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
           {team.map(({ u, wk, status, six }) => (
@@ -341,7 +341,7 @@ export function Reports() {
     <div className="stack">
       <PageHeader title={t('6-month report')} sub={`${range} · ${n(data.team.length, 'salesman')} · ${t('sample figures')}`} actions={<><button className="iconbtn" aria-label={t('Copy CSV')} onClick={copy}><Copy size={18} /></button><button className="iconbtn" aria-label={t('Download CSV')} onClick={download}><Download size={18} /></button></>} />
       {copied && <div className="alert teal small">{t('Report copied as CSV.')}</div>}
-      <div className="grid g2 g4d">
+      <div className="grid g2 g4d" data-tour="b-stats">
         <Stat k={t('Claimed')} v={rmK(claimed)} s={n(visits, 'visit')} />
         <Stat k={t('Sales')} v={rmK(sales)} s={t('RM {x} per RM 1 claimed', { x: (sales / Math.max(1, claimed)).toFixed(2) })} sTone="green" />
         <Stat k={t('Cost per visit')} v={rm(claimed / Math.max(1, visits))} s={t('Petrol, toll and meals')} />

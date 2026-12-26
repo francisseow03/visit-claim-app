@@ -44,14 +44,14 @@ export function Review() {
           <div className="search desktop-only" style={{ width: 260 }}><Search size={18} /><input className="input" placeholder={t('Search salesman or date')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <button className="btn primary" disabled={!selIds.length} onClick={approveSel}><Check size={18} /> {t('Approve selected ({n})', { n: selIds.length })}</button>
         </>} />
-      <div className="grid g2 g4d">
+      <div className="grid g2 g4d" data-tour="a-stats">
         <Stat k={t('Waiting')} v={rm(sum(waiting, (x) => x.chk.total))} s={t('{claims} from {people}', { claims: n(waiting.length, 'claim'), people: n(new Set(waiting.map((x) => x.c.userId)).size, 'salesman') })} />
         <Stat k={t('Needs a look')} v={look.length} s={look.length ? t('Proof, receipts or amount to check') : t('Nothing flagged')} sTone={look.length ? 'red' : null} />
         <Stat k={t('Approved this month')} v={rm0(sum(approvedMonth, claimTotal))} s={n(approvedMonth.length, 'claim')} sTone="green" />
         <Stat k={t('Cost per visit')} v={monthVisits ? rm(sum(approvedMonth, claimTotal) / monthVisits) : '–'} s={t('{month} average', { month: L.monthOnly(month) })} />
       </div>
       <div className="row between wrap" style={{ gap: 10 }}>
-        <div className="chips">{[['all', 'All', waiting.length], ['look', 'Needs a look', look.length], ['good', 'Looks good', good.length]].map(([k, l, c]) => <button key={k} className={'chip' + (f === k ? ' on' : '')} onClick={() => setF(k)}>{t(l)} {c}</button>)}</div>
+        <div className="chips" data-tour="a-filter">{[['all', 'All', waiting.length], ['look', 'Needs a look', look.length], ['good', 'Looks good', good.length]].map(([k, l, c]) => <button key={k} className={'chip' + (f === k ? ' on' : '')} onClick={() => setF(k)}>{t(l)} {c}</button>)}</div>
         <select className="input select" style={{ width: 'auto', height: 40, fontSize: 14 }} value={who} onChange={(e) => setWho(e.target.value)} aria-label={t('Salesman')}>
           <option value="all">{t('All salesmen')}</option>{salesmen(state).map((u) => <option key={u.id} value={u.id}>{L.userName(u)}</option>)}
         </select>
@@ -59,7 +59,7 @@ export function Review() {
       <div className="search mobile-only"><Search size={18} /><input className="input" placeholder={t('Search salesman or date')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {!shown.length ? <Empty icon={CircleCheck}>{t('Nothing waiting here. New claims show up as salesmen submit them.')}</Empty> : (
         <>
-          <div className="card desktop-only" style={{ overflow: 'hidden' }}>
+          <div className="card desktop-only" data-tour="a-list" style={{ overflow: 'hidden' }}>
             <table className="table review">
               <thead><tr><th style={{ width: 44 }}></th><th>{t('Salesman')}</th><th>{t('Claim date')}</th><th className="num-c">{t('Visits')}</th><th className="num-c">{t('Orders')}</th><th className="num-c">{t('Amount')}</th><th>{t('Checks')}</th><th>{t('Submitted')}</th><th></th></tr></thead>
               <tbody>
@@ -79,7 +79,7 @@ export function Review() {
               </tbody>
             </table>
           </div>
-          <div className="stack mobile-only" style={{ gap: 10 }}>
+          <div className="stack mobile-only" data-tour="a-list" style={{ gap: 10 }}>
             {shown.map(({ c, chk, u }) => (
               <div key={c.id} className="card pad row" style={{ alignItems: 'flex-start', background: sel.has(c.id) ? 'var(--teal-softer)' : undefined }}>
                 <input type="checkbox" className="check" style={{ marginTop: 10 }} checked={sel.has(c.id)} onChange={() => toggle(c.id)} aria-label={L.userName(u)} />
@@ -228,7 +228,7 @@ export function AllClaims() {
         <div className="chips">{[['all', 'All'], ['submitted', 'Submitted'], ['approved', 'Approved'], ['paid', 'Paid'], ['rejected', 'Rejected']].map(([k, l]) => <button key={k} className={'chip' + (f === k ? ' on' : '')} onClick={() => setF(k)}>{t(l)}</button>)}</div>
         <select className="input select" style={{ width: 'auto', height: 40, fontSize: 14 }} value={who} onChange={(e) => setWho(e.target.value)} aria-label={t('Salesman')}><option value="all">{t('All salesmen')}</option>{salesmen(state).map((u) => <option key={u.id} value={u.id}>{L.userName(u)}</option>)}</select>
       </div>
-      <div className="list">
+      <div className="list" data-tour="a-all">
         {list.slice(0, limit).map((c) => { const u = getUser(state, c.userId); return (
           <button key={c.id} className="li" onClick={() => nav(`/a/claims/${c.id}`)}>
             <UserAvatar u={u} sm />
@@ -265,8 +265,8 @@ export function ExportPage() {
   const totalVisits = sum(byRep, (x) => x.visits);
   return (
     <div className="stack" style={{ gap: 18 }}>
-      <PageHeader title={t('Month-end export')} sub={t('Approved and paid claims, with the visits behind each one')} actions={<span className="row no-print"><button className="btn" onClick={() => { try { window.print(); } catch { /* blocked */ } }}><Printer size={18} /> PDF</button><button className="btn primary" onClick={download}><Download size={18} /> CSV</button></span>} />
-      <div className="row wrap no-print" style={{ gap: 10 }}>
+      <PageHeader title={t('Month-end export')} sub={t('Approved and paid claims, with the visits behind each one')} actions={<span className="row no-print" data-tour="a-download"><button className="btn" onClick={() => { try { window.print(); } catch { /* blocked */ } }}><Printer size={18} /> PDF</button><button className="btn primary" onClick={download}><Download size={18} /> CSV</button></span>} />
+      <div className="row wrap no-print" data-tour="a-month" style={{ gap: 10 }}>
         <select className="input select" style={{ width: 'auto' }} value={m} onChange={(e) => setM(e.target.value)} aria-label={t('Month')}>{months.map((x) => <option key={x} value={x}>{L.monthName(x)}</option>)}</select>
         <button className="btn" onClick={copy}><Copy size={18} /> {copied ? t('Copied') : t('Copy CSV')}</button>
       </div>

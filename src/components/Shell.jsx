@@ -3,6 +3,7 @@ import { House, Users, Target, ReceiptText, User, Map, BarChart3, FileText, Down
 import { useStore, useMe } from '../data/store.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { UserAvatar } from './ui.jsx';
+import Tour from './Tour.jsx';
 
 const NAV = {
   salesman: [
@@ -47,7 +48,7 @@ export default function Shell() {
           {items.map((n) => {
             const Icon = n.sideIcon || n.icon;
             return (
-              <NavLink key={n.to} to={n.to} className={() => 'side-link' + (isOn(n.to) ? ' on' : '')}>
+              <NavLink key={n.to} to={n.to} data-tour={'nav' + n.to} className={() => 'side-link' + (isOn(n.to) ? ' on' : '')}>
                 <Icon size={19} /> {t(n.side)}
                 {n.count && waiting > 0 && <span className="count">{waiting}</span>}
               </NavLink>
@@ -68,7 +69,7 @@ export default function Shell() {
           const Icon = n.icon;
           const on = isOn(n.to);
           return (
-            <NavLink key={n.to} to={n.to} className={'tab' + (on ? ' on' : '')}>
+            <NavLink key={n.to} to={n.to} data-tour={'nav' + n.to} className={'tab' + (on ? ' on' : '')}>
               <span className="ic" style={{ position: 'relative' }}>
                 <Icon size={21} />
                 {n.count && waiting > 0 && <span style={{ position: 'absolute', top: 0, right: 8, background: 'var(--amber)', color: '#1f2937', fontSize: 10, fontWeight: 700, borderRadius: 8, padding: '0 5px' }}>{waiting}</span>}
@@ -78,6 +79,7 @@ export default function Shell() {
           );
         })}
       </nav>
+      <Tour />
       {toast && <div className="toast" role="status">{toast.msg}{toast.undo && <button onClick={() => { toast.undo(); actions.closeToast(); }}>{t('Undo')}</button>}</div>}
     </div>
   );

@@ -78,7 +78,7 @@ function FollowUps() {
     actions.toast(t(complaint ? 'Complaint resolved' : 'Follow-up done'), () => actions.updateVisit(v.id, before));
   };
   return (
-    <div>
+    <div data-tour="s-follow">
       <div className="section-h" style={{ marginTop: 0 }}><h2>{t('To follow up')}</h2><span className="small muted">{rows.length}</span></div>
       <div className="list">
         {(all ? rows : rows.slice(0, 3)).map((r) => {
@@ -163,13 +163,13 @@ export function STodayPage() {
         <div className="ph-actions">
           <button className="iconbtn mobile-only" aria-label={t('Notifications')} onClick={() => nav('/s/claims')}><Bell size={19} /></button>
           <Link to="/s/customers/new" className="btn desktop-only"><Plus size={18} /> {t('Add customer')}</Link>
-          <button className="btn primary desktop-only" onClick={() => nav(next ? `/s/checkin/${next.c.id}` : '/s/customers')}><MapPin size={18} /> {t('Check in')}</button>
+          <button className="btn primary desktop-only" data-tour="s-checkin" onClick={() => nav(next ? `/s/checkin/${next.c.id}` : '/s/customers')}><MapPin size={18} /> {t('Check in')}</button>
         </div>
       </div>
 
       {/* Phone layout */}
       <div className="stack mobile-only">
-        <div className="hero">
+        <div className="hero" data-tour="s-week">
           <div className="row between"><span className="label">{t('This week')}</span></div>
           <div className="big">{n(wk.length, 'visit')}</div>
           <div className="small" style={{ marginTop: 10, opacity: 0.9 }}>{t('{done} of {total} customers visited today', { done: visitedPlanned, total: plannedCount })}</div>
@@ -178,10 +178,10 @@ export function STodayPage() {
         {next ? <NextCard r={next} /> : plannedCount > 0 && visitedPlanned === plannedCount && <div className="alert teal"><Check size={18} /><div>{t("All of today's planned customers are visited. You can claim today's petrol and toll now.")}</div></div>}
         <FollowUps />
         <div>
-          <div className="section-h"><h2>{t("Today's plan")}</h2><Link to="/s/plan">{t('Add to plan')}</Link></div>
+          <div className="section-h"><h2>{t("Today's plan")}</h2><Link to="/s/plan" data-tour="s-addplan">{t('Add to plan')}</Link></div>
           {rows.length ? <div className="list">{rows.map((r) => <PlanRow key={r.plan.id} r={r} />)}</div> : <Empty>{t('No customers planned for today. Tap Add to plan.')}</Empty>}
         </div>
-        <Link to="/s/claim" className="card pad row" style={{ background: 'var(--amber-soft)', borderColor: '#fbe3bb' }}>
+        <Link to="/s/claim" data-tour="s-todayclaim" className="card pad row" style={{ background: 'var(--amber-soft)', borderColor: '#fbe3bb' }}>
           <ReceiptText size={22} style={{ color: 'var(--amber-ink)' }} />
           <div style={{ flex: 1 }}><b>{t("Today's claim")}</b><div className="small muted">{t('{n} added', { n: n(visits.length, 'visit') })} · {claimLine}</div></div>
           <ChevronRight size={18} className="chev" />
@@ -192,7 +192,7 @@ export function STodayPage() {
       {/* Desktop layout */}
       <div className="desktop-only stack" style={{ gap: 22 }}>
         <Unfinished />
-        <div className="grid g3d">
+        <div className="grid g3d" data-tour="s-week">
           <Stat k={t('Visits this week')} v={wk.length} s={L.fmtDayMonth(days[0]) + ' – ' + L.fmtDayMonth(days[5])} />
           <Stat k={t('Visited today')} v={`${visitedPlanned} / ${plannedCount}`} s={next ? t('Next at {time}', { time: L.fmtTime(next.plan.time) }) : t('Plan done')} />
           <Stat k={t('Claimed this month')} v={rm0(sum(monthClaims, claimTotal))} s={waiting ? t('{amount} waiting', { amount: rm0(waiting) }) : t('Nothing waiting')} sTone={waiting ? 'amber-ink' : null} />
@@ -200,7 +200,7 @@ export function STodayPage() {
         <div className="split">
           <div className="stack" style={{ gap: 22 }}>
             <div className="list">
-              <div className="row between pad" style={{ borderBottom: '1px solid var(--line)' }}><h2 style={{ fontSize: 18 }}>{t("Today's plan")}</h2><Link to="/s/plan" className="btn ghost sm"><Plus size={16} /> {t('Add to plan')}</Link></div>
+              <div className="row between pad" style={{ borderBottom: '1px solid var(--line)' }}><h2 style={{ fontSize: 18 }}>{t("Today's plan")}</h2><Link to="/s/plan" className="btn ghost sm" data-tour="s-addplan"><Plus size={16} /> {t('Add to plan')}</Link></div>
               {rows.map((r) => <PlanRow key={r.plan.id} r={r} />)}
             </div>
             <FollowUps />
@@ -215,7 +215,7 @@ export function STodayPage() {
               <MapView points={rows.map((r) => ({ lat: r.c.lat, lng: r.c.lng, label: r.c.name.split(' ').slice(0, 2).join(' '), color: r.status === 'visited' ? '#12786a' : ['next', 'open'].includes(r.status) ? '#f59e0b' : '#98a2b3' }))} aspect={0.62} />
               <div className="small muted" style={{ marginTop: 10 }}>{n(rows.length, 'stop')} · {t('green visited, amber next')}</div>
             </div>
-            <div className="card pad" style={{ background: 'var(--amber-soft)', borderColor: '#fbe3bb' }}>
+            <div className="card pad" data-tour="s-todayclaim" style={{ background: 'var(--amber-soft)', borderColor: '#fbe3bb' }}>
               <div className="row"><ReceiptText size={22} style={{ color: 'var(--amber-ink)' }} /><div><b>{t("Today's claim")}</b><div className="small muted">{t('{n} added so far', { n: n(visits.length, 'visit') })} · {todayClaim?.items.length ? rm(todayTotal) : t('no expenses yet')}</div></div></div>
               <Link to="/s/claim" className="btn block" style={{ marginTop: 12 }}>{t("Open today's claim")}</Link>
             </div>
@@ -248,7 +248,7 @@ function NextCard({ r }) {
         </div>
       </div>
       <div className="btn-row">
-        <button className="btn primary" onClick={() => nav(`/s/checkin/${r.c.id}`)}><MapPin size={18} /> {t('Check in')}</button>
+        <button className="btn primary" data-tour="s-checkin" onClick={() => nav(`/s/checkin/${r.c.id}`)}><MapPin size={18} /> {t('Check in')}</button>
         <a className="btn" href={directionsUrl(r.c)} target="_blank" rel="noreferrer" style={{ flex: '0 0 auto' }}><MapIcon size={18} /> {t('Directions')}</a>
       </div>
     </div>
@@ -270,7 +270,7 @@ export function SCustomers() {
   return (
     <div className="stack">
       <PageHeader title={t('Customers')} sub={`${n(mine.length, 'customer')} · ${t('{n} potential', { n: mine.filter((c) => c.type === 'potential').length })}`} actions={<><button className="btn sm" onClick={() => nav('/s/customers/import')}><FileSpreadsheet size={16} /> {t('Import')}</button><button className="btn primary sm" onClick={() => nav('/s/customers/new')}><Plus size={16} /> {t('Add')}</button></>} />
-      <div className="search"><Search size={18} /><input className="input" placeholder={t('Search name or area')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="search" data-tour="s-search"><Search size={18} /><input className="input" placeholder={t('Search name or area')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <div className="chips">{[['all', 'All'], ['existing', 'Existing'], ['potential', 'Potential']].map(([k, l]) => <button key={k} className={'chip' + (f === k ? ' on' : '')} onClick={() => setF(k)}>{t(l)}</button>)}</div>
       {list.length ? (
         <div className="list">
@@ -742,7 +742,7 @@ export function MyClaims() {
   const shown = mine.filter((c) => f === 'all' || c.status === f || (f === 'approved' && c.status === 'paid'));
   return (
     <div className="stack">
-      <PageHeader title={t('My claims')} sub={L.monthName(month)} actions={<button className="btn primary sm" onClick={() => setPick(true)}><Plus size={16} /> {t('New claim')}</button>} />
+      <PageHeader title={t('My claims')} sub={L.monthName(month)} actions={<button className="btn primary sm" data-tour="s-newclaim" onClick={() => setPick(true)}><Plus size={16} /> {t('New claim')}</button>} />
       <div className="grid g2">
         <Stat k={t('Paid this month')} v={rm0(sum(paid, claimTotal))} s={n(paid.length, 'claim')} />
         <Stat k={t('Waiting')} v={rm0(sum(waiting, claimTotal))} s={n(waiting.length, 'claim')} sTone="amber-ink" />
@@ -810,7 +810,7 @@ export function Week() {
           <Bars data={days.map((d) => ({ label: L.dayShort(d), v: wk.filter((v) => v.date === d).length, on: d === today, tone: d === today ? 'amber' : '' }))} />
         </div>
         <div>
-          <div className="section-h" style={{ marginTop: 0 }}><h2>{t('Planned customers')}</h2><Link to="/s/plan">{t('Plan visits')}</Link></div>
+          <div className="section-h" style={{ marginTop: 0 }}><h2>{t('Planned customers')}</h2><Link to="/s/plan" data-tour="s-planvisits">{t('Plan visits')}</Link></div>
           <div className="list">
             {rows.map(({ c, ds, status }) => (
               <button key={c.id} className="li" onClick={() => nav(`/s/customers/${c.id}`)}>

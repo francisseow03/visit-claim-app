@@ -27,6 +27,7 @@ The whole app is in English and Chinese (中文); switch on the login screen or 
 ## Also in this version
 
 - **Detail pages:** add and edit customers (with a duplicate warning), customer detail with orders, order detail (edit or delete), visit detail for the boss, and Manage team for the boss (add a salesman, switch off a login, move customers).
+- **Guided tour:** the first time each role opens the app, a short tour lights up the real buttons one at a time and explains them, in English or 中文. People tap the lit-up tab to move on, can skip it, and can see it again from Settings → Show me around. The steps are in `src/lib/tour-steps.js`, and each lit-up element has a `data-tour` name.
 - **Import customers:** upload an Excel (.xlsx) or CSV list, match the columns (English or Chinese names), choose Existing or Potential for rows without a type, skip or update customers already in the list, and check every row before importing. Templates download as Excel or CSV. Excel files are read in the browser with no library.
 
 ## AI
