@@ -299,8 +299,8 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; resize: ver
 /* Guided tour */
 .tour { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
 .tour-block { position: fixed; pointer-events: auto; background: transparent; }
-.tour-dim { position: fixed; inset: 0; background: rgba(11, 21, 19, 0.55); }
-.tour-hole { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(11, 21, 19, 0.55); outline: 3px solid var(--amber); outline-offset: 0; transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease; }
+.tour-dim { position: fixed; inset: 0; background: rgba(11, 21, 19, 0.6); }
+.tour-hole { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(11, 21, 19, 0.6); outline: 3px solid var(--amber); outline-offset: 0; }
 .tour-hole.tap::after { content: ""; position: absolute; inset: -3px; border-radius: 16px; border: 3px solid var(--amber); }
 @media (prefers-reduced-motion: no-preference) { .tour-hole.tap::after { animation: tour-pulse 1.4s ease-out infinite; } }
 @keyframes tour-pulse { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.18); } }

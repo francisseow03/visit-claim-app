@@ -116,6 +116,9 @@ export default function Tour() {
   const hole = rect && { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 };
   const tapNow = step.tap && hole;
   const last = i === steps.length - 1;
+  // Name the lit-up tab as it reads on this screen (phone tabs and computer side links use different words).
+  const tabName = step.tap && el ? (el.innerText || '').split('\n').map((s) => s.trim()).find((s) => s && !/^\d+$/.test(s)) : '';
+  const body = tabName ? (zh ? `按“${tabName}”。` : `Tap ${tabName}.`) : t(step.body);
 
   // Put the card above the light when it is low on the screen, below it otherwise.
   const w = Math.min(360, vw - 24);
@@ -150,7 +153,7 @@ export default function Tour() {
           <button className="tour-skip" onClick={close}>{t('Skip tour')}</button>
         </div>
         <h3 id="tour-title">{t(step.title)}</h3>
-        <p>{t(step.body)}</p>
+        <p>{body}</p>
         {tapNow && <p className="tour-hint">{t('Tap the glowing button to go on.')}</p>}
         <div className="tour-btns">
           {i > 0 && <button className="btn sm" onClick={back}>{t('Back')}</button>}
