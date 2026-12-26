@@ -71,7 +71,9 @@ export default function Tour() {
         clearInterval(iv); setLooking(false);
         const r = found.getBoundingClientRect();
         const fixed = getComputedStyle(found.closest('.tabbar') || found).position === 'fixed';
-        if (!fixed && (r.top < 70 || r.bottom > window.innerHeight - 90)) found.scrollIntoView({ block: 'center' });
+        // Tall lists: show their top. Anything else off screen: bring it to the middle.
+        if (!fixed && r.height > window.innerHeight * 0.6) window.scrollTo(0, Math.max(0, window.scrollY + r.top - 90));
+        else if (!fixed && (r.top < 70 || r.bottom > window.innerHeight - 90)) found.scrollIntoView({ block: 'center' });
         setEl(found);
       } else if (tries > 25) {
         clearInterval(iv); setLooking(false);
