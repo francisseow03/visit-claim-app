@@ -3,6 +3,7 @@ import { StoreProvider, useMe } from './data/store.jsx';
 import Shell from './components/Shell.jsx';
 import { TourProvider } from './tour/Tour.jsx';
 import { Learn } from './tour/Learn.jsx';
+import Start from './tour/Start.jsx';
 import { Login, Settings, HOME } from './screens/shared.jsx';
 import { STodayPage, SCustomers, CustomerPage, CheckIn, VisitForm, NewOrder, ClaimEditor, MyClaims, Week } from './screens/salesman.jsx';
 import { Review, ClaimDetail, AllClaims, ExportPage } from './screens/accountant.jsx';
@@ -31,6 +32,7 @@ export default function App() {
        <TourProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/start" element={<Start />} />
           <Route element={<Open />}><Route path="/learn/:role?" element={<Learn />} /></Route>
           <Route element={<Guard><Shell /></Guard>}>
             <Route path="/settings" element={<Settings />} />

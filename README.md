@@ -27,12 +27,12 @@ The whole app is in English and Chinese (中文); switch on the login screen or 
 ## Also in this version
 
 - **Detail pages:** add and edit customers (with a duplicate warning), customer detail with orders, order detail (edit or delete), visit detail for the boss, and Manage team for the boss (add a salesman, switch off a login, move customers).
-- **Guided tour:** the first time each role opens the app, a start screen lets people pick the language and which tour to take (a role's full tour or one chapter, such as Claims). The tour then lights up the real buttons one at a time and explains them. People tap the lit-up tab to move on, can skip it, and can come back to the start screen from Settings → Show me around. The steps are in `src/lib/tour-steps.js`, and each lit-up element has a `data-tour` name.
+- **Guided tour:** opened from Settings → Show me around. A start screen lets people pick the language and which tour to take (a role's full tour or one chapter, such as Claims). The tour then lights up the real buttons one at a time and explains them. People tap the lit-up tab to move on, can skip it, and can come back to the start screen from Settings → Show me around. The steps are in `src/lib/tour-steps.js`, and each lit-up element has a `data-tour` name.
 - **Import customers:** upload an Excel (.xlsx) or CSV list, match the columns (English or Chinese names), choose Existing or Potential for rows without a type, skip or update customers already in the list, and check every row before importing. Templates download as Excel or CSV. Excel files are read in the browser with no library.
 
 ## Tutorial
 
-Open **Tutorial** in Settings or on the login screen (`#/learn`). Each role gets a short film and hands-on lessons that point at the real buttons, 26 lessons and 135 steps in all. Lessons run on a practice copy, so real visits and claims never change, and the AI lessons use sample answers.
+The first time each role logs in, the app asks for a language and goes straight into lesson 1 (`#/start`, `src/tour/Start.jsx`); it can be skipped. Lessons start with doing something: the salesman adds a customer, the accountant approves a claim, the boss adds a salesman. All lessons and the short films are under **Tutorial** in Settings (`#/learn`), 29 lessons and 135 steps in all. Lessons run on a practice copy, so real visits and claims never change, and the AI lessons use sample answers.
 
 The lessons are written in English and Chinese. The voice and the films are in English; in Chinese the films start with Chinese subtitles.
 

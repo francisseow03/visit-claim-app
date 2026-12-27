@@ -5,7 +5,6 @@ import { useI18n } from '../lib/i18n.jsx';
 import { UserAvatar } from './ui.jsx';
 import Tour from './Tour.jsx';
 import { LearnCard } from '../tour/Learn.jsx';
-import { useTour } from '../tour/Tour.jsx';
 
 const NAV = {
   salesman: [
@@ -32,7 +31,6 @@ const NAV = {
 
 export default function Shell() {
   const { state, actions, saveFailed, toast } = useStore();
-  const { at: lesson } = useTour();
   const me = useMe();
   const L = useI18n();
   const { t } = L;
@@ -84,7 +82,7 @@ export default function Shell() {
           );
         })}
       </nav>
-      <Tour hold={!!lesson || loc.pathname.startsWith('/learn')} />
+      <Tour />
       {toast && <div className="toast" role="status">{toast.msg}{toast.undo && <button onClick={() => { toast.undo(); actions.closeToast(); }}>{t('Undo')}</button>}</div>}
     </div>
   );

@@ -47,14 +47,15 @@ const settings = (id) => ({
   ],
 });
 
+// Each role starts by doing something (add, plan, approve). Lessons that explain a screen come later.
 export const LESSONS = {
   salesman: [
-    { id: 's-today', title: 'Your day at a glance', steps: [
-      see(['This is your Today page. At the top you see how many customers you have visited this week.', '这是你的今天页面。最上面显示你本周拜访了多少客户。'], [box('.hero'), box('.grid.g3d')], { go: '/s/today' }),
-      see(['Your next customer is ready here. Tap Check in when you arrive at the shop.', '下一位客户已经排好了。到店后，点“打卡”就行。'], [box('.card', 'Check in'), btn('Check in')]),
-      tap(['Things you promised customers show up here when they are due. Tap Done to tick one off.', '你答应客户的事，到期就会出现在这里。做好了，点“完成”。'], [btn('Done'), btn('Resolved')]),
-      see(["Today's plan lists your customers in order, and shows who you have already visited.", '今天的计划按顺序列出客户，也会显示哪些已经拜访。'], [sec("Today's plan"), box('.list', "Today's plan")]),
-      see(["And here is today's claim. The visits you finish are added to it for you.", '这里是今天的报销。你完成的拜访会自动加进去。'], box('.card', "Today's claim")),
+    { id: 's-add', title: 'Add a customer', steps: [
+      tap(['Found a new shop? Tap Add.', '发现新的店？点“添加”。'], btn('Add'), { go: '/s/customers' }),
+      type(["Only the company name is needed. The app warns you if it's already in your list.", '只需要填公司名称。如果名单里已经有了，应用会提醒你。'], { field: 'Company name *' }, ['Maju Jaya Hardware', '美佳五金']),
+      tap(['Standing at the shop? Save the exact location with one tap.', '人就在店里？点一下就能保存准确位置。'], btn("I'm at the shop: use my location")),
+      tap(['Tap Save customer.', '点“保存客户”。'], btn('Save customer')),
+      see(['From here you can check in, get directions, or add them to your plan.', '在这里可以打卡、看路线，或者加进计划。'], box('.stack:has(> .btn-row) > .btn-row')),
     ] },
     { id: 's-plan', title: 'Plan your visits', steps: [
       tap(['First choose when. Tap Next week.', '先选时间。点“下周”。'], btn('Next week'), { go: '/s/plan' }),
@@ -103,16 +104,22 @@ export const LESSONS = {
       tap(['Forgot to claim a day? Tap New claim.', '有一天忘了报销？点“新报销”。'], btn('New claim')),
       see(['You can claim for today and the past 7 days. Days with visits but no claim are marked.', '今天和过去七天都可以报销。有拜访但还没报销的日子会标出来。'], box('.sheet')),
     ] },
-    { id: 's-customers', title: 'Find and add customers', steps: [
+    { id: 's-customers', title: 'Find a customer', steps: [
       type(['Search by name or area.', '可以用名字或地区搜索。'], box('.search .input'), ['Skudai', '士姑来'], { go: '/s/customers' }),
       see(["These buttons show only existing customers, or only potential ones who haven't bought yet.", '用这些按钮，可以只看现有客户，或者还没购买的潜在客户。'], box('.chips')),
-      tap(['Found a new shop? Tap Add.', '发现新的店？点“添加”。'], btn('Add')),
-      type(["Only the company name is needed. The app warns you if it's already in your list.", '只需要填公司名称。如果名单里已经有了，应用会提醒你。'], { field: 'Company name *' }, ['Maju Jaya Hardware', '美佳五金']),
-      tap(['Standing at the shop? Save the exact location with one tap.', '人就在店里？点一下就能保存准确位置。'], btn("I'm at the shop: use my location")),
-      tap(['Tap Save customer.', '点“保存客户”。'], btn('Save customer')),
-      see(['From here you can check in, get directions, or add them to your plan.', '在这里可以打卡、看路线，或者加进计划。'], box('.stack:has(> .btn-row) > .btn-row')),
-      see(['Tap the pencil to change their details.', '点铅笔图标，可以修改客户资料。'], icon('Edit customer')),
       see(['For customers you already know, every past visit is kept here.', '老客户的每一次拜访，都会保存在这里。'], sec('Visit history'), { go: '/s/customers/c1' }),
+      see(['Tap the pencil to change their details.', '点铅笔图标，可以修改客户资料。'], icon('Edit customer')),
+    ] },
+    { id: 's-week', title: 'See your week', steps: [
+      see(['Here are the visits you have done, day by day.', '这里按天显示你完成的拜访。'], box('.card', 'Visits done'), { go: '/s/week' }),
+      see(['And these are the customers you planned: visited, still to come, or missed.', '这些是你计划的客户：已拜访、还没到，或者错过了。'], sec('Planned customers')),
+    ] },
+    { id: 's-today', title: 'Your day at a glance', steps: [
+      see(['This is your Today page. At the top you see how many customers you have visited this week.', '这是你的今天页面。最上面显示你本周拜访了多少客户。'], [box('.hero'), box('.grid.g3d')], { go: '/s/today' }),
+      see(['Your next customer is ready here. Tap Check in when you arrive at the shop.', '下一位客户已经排好了。到店后，点“打卡”就行。'], [box('.card', 'Check in'), btn('Check in')]),
+      tap(['Things you promised customers show up here when they are due. Tap Done to tick one off.', '你答应客户的事，到期就会出现在这里。做好了，点“完成”。'], [btn('Done'), btn('Resolved')]),
+      see(["Today's plan lists your customers in order, and shows who you have already visited.", '今天的计划按顺序列出客户，也会显示哪些已经拜访。'], [sec("Today's plan"), box('.list', "Today's plan")]),
+      see(["And here is today's claim. The visits you finish are added to it for you.", '这里是今天的报销。你完成的拜访会自动加进去。'], box('.card', "Today's claim")),
     ] },
     { id: 's-import', title: 'Import a customer list', steps: [
       see(['Have a long list? Start from this template, or use your own Excel file.', '客户名单很长？可以用这个模板，也可以用你自己的 Excel 文件。'], box('.card', 'Start from the template'), { go: '/s/customers/import' }),
@@ -121,10 +128,6 @@ export const LESSONS = {
       see(['Choose what happens when a customer is already in your list.', '选择遇到已有客户时怎么处理。'], box('.card', '2. Choose what happens')),
       tap(['Check the rows, then tap Import customers.', '检查每一行，再点“导入客户”。'], btn('Import customers')),
       see(['Done. You can see how many were added, updated and skipped.', '完成了。这里显示新增、更新和跳过了多少。'], box('.hero')),
-    ] },
-    { id: 's-week', title: 'See your week', steps: [
-      see(['Here are the visits you have done, day by day.', '这里按天显示你完成的拜访。'], box('.card', 'Visits done'), { go: '/s/week' }),
-      see(['And these are the customers you planned: visited, still to come, or missed.', '这些是你计划的客户：已拜访、还没到，或者错过了。'], sec('Planned customers')),
     ] },
     { id: 's-ai', title: 'Let AI help you', ai: true, steps: [
       tap(['Before you walk in, ask AI what you should know about this customer.', '进店之前，先问问 AI 这位客户的情况。'], btn('What to know before you go in'), { go: '/s/customers/c1' }),
@@ -139,11 +142,8 @@ export const LESSONS = {
     settings('s-settings'),
   ],
   accountant: [
-    { id: 'a-review', title: 'See what is waiting', prep: oneClean, steps: [
-      see(['Start here. You can see how much is waiting, and how many claims need a closer look.', '从这里开始。你会看到有多少报销在等，多少需要仔细看。'], box('.grid.g4d'), { go: '/a/review' }),
-      tap(['Tap Needs a look.', '点“需要查看”。'], starts('Needs a look', '.chip')),
-      see(['The labels tell you why: a missing receipt, a high amount, or a check-in far from the customer.', '标签会告诉你原因：少了收据、金额偏高，或者打卡离客户太远。'], [box('table.review tbody tr'), box('.stack > .card.pad.row')]),
-      tap(['Now tap Looks good. These passed every check.', '现在点“没问题”。这些都通过了检查。'], starts('Looks good', '.chip')),
+    { id: 'a-approve', title: 'Approve claims', prep: oneClean, steps: [
+      tap(['Now tap Looks good. These passed every check.', '现在点“没问题”。这些都通过了检查。'], starts('Looks good', '.chip'), { go: '/a/review' }),
       tap(['Tick a claim.', '勾选一笔报销。'], box('input.check')),
       tap(['You can tick several, and approve them all in one tap.', '你可以勾选多笔，一次全部批准。'], btn('Approve selected ({n})')),
     ] },
@@ -170,6 +170,11 @@ export const LESSONS = {
       see(['Download a CSV file for Excel, or print it to PDF.', '可以下载 CSV 用 Excel 打开，或者打印成 PDF。'], box('.ph-actions')),
       tap(['Open the preview to see the rows before you download.', '下载之前，可以先打开预览看内容。'], box('summary')),
     ] },
+    { id: 'a-review', title: 'See what is waiting', prep: oneClean, steps: [
+      see(['Start here. You can see how much is waiting, and how many claims need a closer look.', '从这里开始。你会看到有多少报销在等，多少需要仔细看。'], box('.grid.g4d'), { go: '/a/review' }),
+      tap(['Tap Needs a look.', '点“需要查看”。'], starts('Needs a look', '.chip')),
+      see(['The labels tell you why: a missing receipt, a high amount, or a check-in far from the customer.', '标签会告诉你原因：少了收据、金额偏高，或者打卡离客户太远。'], [box('table.review tbody tr'), box('.stack > .card.pad.row')]),
+    ] },
     { id: 'a-ai', title: 'Let AI read the receipts', ai: true, prep: forgetReads, steps: [
       tap(['Let AI read the receipts in this claim.', '让 AI 帮你读这笔报销的收据。'], btn('Check {n} with AI'), { go: unread }),
       see(['It compares the amount, date and type with the claim. You still make the decision.', '它会对比金额、日期和类型。最后还是由你决定。'], box('.card', 'Automatic checks'), { wait: { t: 'Check {n} with AI', gone: true } }),
@@ -177,10 +182,14 @@ export const LESSONS = {
     settings('a-settings'),
   ],
   boss: [
-    { id: 'b-today', title: 'Your team today', steps: [
-      see(['This is your team today: visits, orders, and how many salesmen are out.', '这是团队今天的情况：拜访、订单，还有多少业务员在外面。'], box('.hero'), { go: '/b/today' }),
-      see(["If someone hasn't checked in anywhere, you see it here.", '如果有人今天还没打卡，这里会提醒你。'], box('.alert.red')),
-      see(['Each salesman shows their last customer. See plans and See map open from here too.', '每位业务员都会显示最后拜访的客户。计划和地图也从这里打开。'], sec('Salesmen')),
+    { id: 'b-add', title: 'Add a salesman', steps: [
+      type(['New salesman? Type their phone number.', '有新的业务员？输入电话号码。'], field('Phone number or email'), ['011-555 0199', '011-555 0199'], { go: '/b/users/new' }),
+      tap(['Tap Add salesman.', '点“添加业务员”。'], btn('Add salesman')),
+    ] },
+    { id: 'b-manage', title: 'Manage logins', steps: [
+      tap(['Tap a salesman to manage their login.', '点一位业务员，管理账号。'], box('.list button.li'), { go: '/b/users' }),
+      see(['Switch the login off when someone leaves. Their visits and claims stay.', '有人离职，就关掉账号。拜访和报销记录都会保留。'], box('.row.between', 'Can log in')),
+      see(['Then move their customers to another salesman.', '然后把客户转给另一位业务员。'], box('.card', 'Their customers ({n})')),
     ] },
     { id: 'b-attention', title: 'What needs attention', steps: [
       tap(['Problems are collected in one place. Tap Open complaints.', '所有问题都集中在这里。点“未解决的投诉”。'], starts('Open complaints', 'button.li'), { go: '/b/today' }),
@@ -203,17 +212,15 @@ export const LESSONS = {
       tap(['Tap a customer.', '点一位客户。'], box('.list button.li')),
       see(['Every visit to this customer is here, whoever went.', '不管是谁去的，每一次拜访都在这里。'], sec('Visit history')),
     ] },
-    { id: 'b-manage', title: 'Manage logins', steps: [
-      tap(['Tap a salesman to manage their login.', '点一位业务员，管理账号。'], box('.list button.li'), { go: '/b/users' }),
-      see(['Switch the login off when someone leaves. Their visits and claims stay.', '有人离职，就关掉账号。拜访和报销记录都会保留。'], box('.row.between', 'Can log in')),
-      see(['Then move their customers to another salesman.', '然后把客户转给另一位业务员。'], box('.card', 'Their customers ({n})')),
-      type(['New salesman? Type their phone number.', '有新的业务员？输入电话号码。'], field('Phone number or email'), ['011-555 0199', '011-555 0199'], { go: '/b/users/new' }),
-      tap(['Tap Add salesman.', '点“添加业务员”。'], btn('Add salesman')),
-    ] },
     { id: 'b-report', title: 'Read the 6-month report', steps: [
       see(['Here are 6 months of claims, sales and cost per visit.', '这里是六个月的报销、销售额和每次拜访的成本。'], box('.grid.g4d'), { go: '/b/reports' }),
       see(['This chart shows how much you sell for every ringgit claimed.', '这个图表显示，每报销一令吉，能带来多少销售额。'], box('.card', 'Sales for every RM 1 claimed')),
       see(['Copy or download the report to use it in Excel.', '可以复制或下载报表，在 Excel 里使用。'], box('.ph-actions')),
+    ] },
+    { id: 'b-today', title: 'Your team today', steps: [
+      see(['This is your team today: visits, orders, and how many salesmen are out.', '这是团队今天的情况：拜访、订单，还有多少业务员在外面。'], box('.hero'), { go: '/b/today' }),
+      see(["If someone hasn't checked in anywhere, you see it here.", '如果有人今天还没打卡，这里会提醒你。'], box('.alert.red')),
+      see(['Each salesman shows their last customer. See plans and See map open from here too.', '每位业务员都会显示最后拜访的客户。计划和地图也从这里打开。'], sec('Salesmen')),
     ] },
     { id: 'b-ai', title: 'Ask AI about your team', ai: true, prep: malayNote, steps: [
       tap(['Tap What customers are saying.', '点“客户都在说什么”。'], btn('What customers are saying'), { go: '/b/today' }),
@@ -227,6 +234,39 @@ export const LESSONS = {
     settings('b-settings'),
   ],
 };
+// What each lesson is for, shown before it starts.
+const GOALS = {
+  's-today': ['See who to visit next and what is due.', '知道下一位要拜访谁，哪些事情到期了。'],
+  's-plan': ['Choose which customers to visit, and on which day.', '选好要拜访的客户和日期。'],
+  's-checkin': ['Prove you were there, then note what happened.', '证明你到过现场，再记下经过。'],
+  's-order': ['Save what the customer ordered.', '记下客户订了什么。'],
+  's-claim': ['Get your money back for the day.', '把当天的花费报销回来。'],
+  's-fix': ['See why a claim came back, and send it again.', '看看为什么被退回，改好再提交。'],
+  's-add': ['Found a new shop? Put it in your list.', '发现新的店？把它加进名单。'],
+  's-customers': ['Look up a shop and see its past visits.', '查找一家店，看看以前的拜访。'],
+  's-import': ['Add many customers at once from Excel.', '用 Excel 一次添加很多客户。'],
+  's-week': ['See what you planned and what you have done.', '看看计划了什么，完成了什么。'],
+  's-ai': ['Let AI write notes and read receipts for you.', '让 AI 帮你写记录、读收据。'],
+  's-settings': ['Change the language and find help.', '更改语言，查找帮助。'],
+  'a-approve': ['Approve the claims that passed every check.', '批准通过所有检查的报销。'],
+  'a-review': ['Find the claims that need you first.', '先找出最需要处理的报销。'],
+  'a-check': ['Compare each receipt with the visits that day.', '把每张收据和当天的拜访对一对。'],
+  'a-decide': ['Approve a good claim, or send one back.', '批准没问题的，退回有问题的。'],
+  'a-pay': ['Show the salesman that the money is on its way.', '让业务员知道钱已经付了。'],
+  'a-export': ['Take the month into your accounting file.', '把整个月的数据导出做账。'],
+  'a-ai': ['Let AI read the amounts so you only check them.', '让 AI 先读金额，你只需要核对。'],
+  'a-settings': ['Change the language and find help.', '更改语言，查找帮助。'],
+  'b-today': ['See how the team is doing right now.', '了解团队现在的情况。'],
+  'b-attention': ['Find problems before customers call you.', '在客户找你之前，先发现问题。'],
+  'b-plans': ['See where everyone is going, and where they went.', '看看大家要去哪里，去过哪里。'],
+  'b-team': ['Open the full record of one person or shop.', '打开一个人或一家店的完整记录。'],
+  'b-add': ['Give a new salesman a login.', '给新的业务员开账号。'],
+  'b-manage': ['Switch off a login when someone leaves.', '有人离职时，关掉账号。'],
+  'b-report': ['See what you spend and what it brings in.', '看看花了多少，带来多少。'],
+  'b-ai': ['Ask a question and get an answer from your records.', '提一个问题，从记录里得到答案。'],
+  'b-settings': ['Change the language and find help.', '更改语言，查找帮助。'],
+};
+for (const list of Object.values(LESSONS)) for (const l of list) l.goal = GOALS[l.id];
 export const ROLE_USER = { salesman: 'u_jason', accountant: 'u_siti', boss: 'u_boss' };
 export const roleOf = (lessonId) => Object.keys(LESSONS).find((r) => LESSONS[r].some((l) => l.id === lessonId));
 export const lesson = (id) => LESSONS[roleOf(id)]?.find((l) => l.id === id);

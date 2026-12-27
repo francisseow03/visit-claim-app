@@ -8,9 +8,6 @@ import { useStore, useMe } from '../data/store.jsx';
 import { useI18n, LANGS } from '../lib/i18n.jsx';
 import { TOURS, ROLES, DEMO_USER, tourSteps } from '../lib/tour-steps.js';
 
-const seenKey = (role) => `visit-claim-tour-seen-${role}`;
-const wasSeen = (role) => { try { return localStorage.getItem(seenKey(role)) === '1'; } catch { return true; } };
-const markSeen = (role) => { try { localStorage.setItem(seenKey(role), '1'); } catch { /* storage blocked */ } };
 
 // Open the start screen (used by Settings).
 export function startTour() { window.dispatchEvent(new Event('visit-claim-tour')); }
@@ -26,8 +23,7 @@ function findTarget(name) {
 
 const PAD = 6;
 
-// hold: stay closed while someone is in the tutorial or one of its lessons.
-export default function Tour({ hold }) {
+export default function Tour() {
   const me = useMe();
   const role = me?.role;
   const { state, actions } = useStore();
@@ -49,15 +45,13 @@ export default function Tour({ hold }) {
   const begin = useCallback((r, which) => { dir.current = 1; setPicking(false); setSteps(tourSteps(r, which)); setI(0); }, []);
   const openPicker = useCallback(() => { setI(null); setPickRole(role); setPicking(true); }, [role]);
 
-  // A new role: start the tour picked for it, or show the start screen the first time this role logs in.
+  // A new role: start the tour picked for it, if there is one. New people start in the tutorial (src/tour/Start.jsx).
   useEffect(() => {
     setI(null); setPicking(false);
-    if (!role || hold) return undefined;
+    if (!role) return undefined;
     if (pending.current?.role === role) { const { which } = pending.current; pending.current = null; begin(role, which); return undefined; }
-    if (wasSeen(role)) return undefined;
-    const tm = setTimeout(() => { setPickRole(role); setPicking(true); }, 500);
-    return () => clearTimeout(tm);
-  }, [role, begin, hold]);
+    return undefined;
+  }, [role, begin]);
 
   useEffect(() => {
     window.addEventListener('visit-claim-tour', openPicker);
@@ -67,13 +61,12 @@ export default function Tour({ hold }) {
   // Picking another role's tour switches to that role's demo account first.
   const choose = (which) => {
     if (pickRole === role) { begin(role, which); return; }
-    if (role) markSeen(role);
     pending.current = { role: pickRole, which };
     setPicking(false);
     actions.login(DEMO_USER[pickRole]);
   };
 
-  const close = useCallback(() => { if (role) markSeen(role); setPicking(false); setI(null); setEl(null); setRect(null); }, [role]);
+  const close = useCallback(() => { setPicking(false); setI(null); setEl(null); setRect(null); }, []);
   const next = useCallback(() => { dir.current = 1; if (i === null) return; if (i + 1 >= steps.length) close(); else setI(i + 1); }, [i, steps.length, close]);
   const back = useCallback(() => { dir.current = -1; setI((x) => (x ? x - 1 : x)); }, []);
 

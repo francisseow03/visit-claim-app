@@ -1,5 +1,6 @@
 // The tutorial page: a short film per role, then lessons to try by hand. Open to everyone, logged in or not.
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Check, Play, GraduationCap, Volume2, X, Sparkles } from 'lucide-react';
 import { useMe } from '../data/store.jsx';
 import { useI18n } from '../lib/i18n.jsx';
@@ -13,14 +14,14 @@ const FILMS = 1; // bump when the films are made again
 // The films are spoken in English. In Chinese they start with Chinese subtitles on.
 const film = (name, file) => `./films/${name}-${file}?v=${FILMS}`;
 
-function Film({ name, title, sub }) {
+export function Film({ name, title, sub }) {
   const L = useI18n();
   return (
     <figure className="film">
       <video key={name + L.lang} controls playsInline preload="none" poster={film(name, 'en.jpg')} src={film(name, 'en.mp4')} aria-label={title}>
         <track kind="captions" srcLang={L.zh ? 'zh' : 'en'} label={L.zh ? '中文' : 'English'} src={film(name, L.zh ? 'zh.vtt' : 'en.vtt')} default={L.zh} />
       </video>
-      <figcaption><b>{title}</b><div className="small muted">{sub}{L.zh ? ` · ${L.t('English voice, Chinese subtitles')}` : ''}</div></figcaption>
+      <figcaption><b>{title}</b><div className="small muted">{[sub, L.zh && L.t('English voice, Chinese subtitles')].filter(Boolean).join(' · ')}</div></figcaption>
     </figure>
   );
 }
@@ -37,18 +38,17 @@ export function Learn() {
   const lessons = LESSONS[role];
   const done = lessons.filter((x) => saved.done?.[x.id]).length;
   const first = lessons.find((x) => !saved.done?.[x.id]) || lessons[0];
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  // Nobody lands on a list of lessons before they have been shown in.
+  if (!Object.keys(saved.started || {}).length && !Object.keys(saved.done || {}).length) return <Navigate to="/start" replace />;
   return (
     <div className="stack">
-      <PageHeader back={me ? '/settings' : '/login'} title={t('Tutorial')} sub={t('Watch the short film, then try each function yourself.')} actions={me ? null : <LangSwitch />} />
+      <PageHeader back={me ? '/settings' : '/login'} title={t('Tutorial')} sub={t('Go through the lessons in order, or pick the one you need.')} actions={me ? null : <LangSwitch />} />
       <div className="segment" role="group" aria-label={t('Tutorial')} style={{ maxWidth: 480 }}>{Object.keys(LESSONS).map((r) => <button key={r} className={r === role ? 'on' : ''} aria-pressed={r === role} onClick={() => nav(`/learn/${r}`, { replace: true })}>{L.role(r)}</button>)}</div>
       <div className="learn">
-        <div className="films">
-          <Film name={role} title={t('For the {role}', { role: L.zh ? L.role(role) : L.role(role).toLowerCase() })} sub={t('What you can do in this app')} />
-          <Film name="everyone" title={t('For everyone')} sub={t('How the three roles work together')} />
-        </div>
         <div className="stack">
-          <div className="section-h" style={{ margin: '0 2px' }}><h2>{t('Try it yourself')}</h2><span className="small muted">{t('{a} of {b} done', { a: done, b: lessons.length })}</span></div>
-          <button className="btn primary block" onClick={() => start(first.id)}><Play size={18} /> {t(!done ? 'Start the first lesson' : done === lessons.length ? 'Start again' : 'Carry on')}</button>
+          <div className="section-h" style={{ margin: '0 2px' }}><h2>{t('Lessons')}</h2><span className="small muted">{t('{a} of {b} done', { a: done, b: lessons.length })}</span></div>
+          <button className="btn primary block" onClick={() => start(first.id)}><Play size={18} /> {done === lessons.length ? t('Start again') : t('Start lesson {a}', { a: lessons.indexOf(first) + 1 })}</button>
           <div className="list">
             {lessons.map((x, i) => (
               <button key={x.id} className="li" onClick={() => start(x.id)}>
@@ -61,6 +61,10 @@ export function Learn() {
           </div>
           {!L.zh && <label className="row small"><button type="button" className={'toggle' + (voice ? ' on' : '')} aria-pressed={voice} aria-label={t('Read each step aloud')} onClick={() => setVoice(!voice)} /> <Volume2 size={16} /> {t('Read each step aloud')}</label>}
           <p className="small muted">{t('Lessons use a practice copy. Tap anything you like: your own visits and claims stay as they are.')}</p>
+        </div>
+        <div className="films">
+          <Film name={role} title={t('For the {role}', { role: L.zh ? L.role(role) : L.role(role).toLowerCase() })} sub={t('What you can do in this app')} />
+          <Film name="everyone" title={t('For everyone')} sub={t('How the three roles work together')} />
         </div>
       </div>
     </div>
@@ -75,7 +79,7 @@ export function LearnCard() {
   return (
     <div className="card row learn-card">
       <GraduationCap size={22} style={{ color: 'var(--teal)', flex: 'none' }} />
-      <Link to="/learn" style={{ flex: 1 }}><b>{t('New here? Learn the app')}</b><div className="small muted">{t('A short film and hands-on lessons')}</div></Link>
+      <Link to="/start" style={{ flex: 1 }}><b>{t('New here? Learn the app')}</b><div className="small muted">{t('A short film and hands-on lessons')}</div></Link>
       <button className="lesson-i" aria-label={t('Close')} onClick={hideCard}><X size={18} /></button>
     </div>
   );

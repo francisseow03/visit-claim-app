@@ -6,6 +6,7 @@ import { useI18n, LANGS } from '../lib/i18n.jsx';
 import { UserAvatar, PageHeader, Sheet } from '../components/ui.jsx';
 import { useAI } from '../components/ai.jsx';
 import { startTour } from '../components/Tour.jsx';
+import { useTour } from '../tour/Tour.jsx';
 
 export const HOME = { salesman: '/s/today', accountant: '/a/review', boss: '/b/today' };
 
@@ -28,7 +29,8 @@ export function Login() {
   const [show, setShow] = useState(false);
   const [stay, setStay] = useState(true);
   const [err, setErr] = useState('');
-  const go = (u) => { actions.login(u.id); nav(HOME[u.role], { replace: true }); };
+  const { saved } = useTour();
+  const go = (u) => { actions.login(u.id); nav(saved.started?.[u.role] ? HOME[u.role] : '/start', { replace: true }); };
   const submit = (e) => {
     e.preventDefault();
     const norm = (s) => s.replace(/[\s-]/g, '').toLowerCase();
@@ -75,7 +77,7 @@ export function Login() {
               <ChevronRight size={18} className="chev" />
             </button>
           ))}
-          <Link to="/learn" className="demo-acc"><span className="avatar"><GraduationCap size={20} /></span><div style={{ flex: 1 }}><b>{t('Tutorial')}</b><div className="small muted">{t('A short film and hands-on lessons')}</div></div><ChevronRight size={18} className="chev" /></Link>
+          <Link to="/start" className="demo-acc"><span className="avatar"><GraduationCap size={20} /></span><div style={{ flex: 1 }}><b>{t('Tutorial')}</b><div className="small muted">{t('A short film and hands-on lessons')}</div></div><ChevronRight size={18} className="chev" /></Link>
           <p className="tiny muted">{t('Demo password for every account: demo1234. All companies and numbers are sample data.')}</p>
         </div>
       </div>
